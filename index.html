@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Land and budget</title>
+<meta name="description" content="Track land work bills, advances and payments, and your monthly budget. Works offline; data stays on your phone.">
+<meta name="theme-color" content="#00463c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Land & Budget">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b1613);--ink:light-dark(#0f1f1b,#e8f0ed);--mut:light-dark(#5a6b66,#9db0aa);--line:light-dark(#e0e7e4,#22332e);--card:light-dark(#f4f8f6,#12201c);--g:#00463c;--g2:light-dark(#00695a,#3fb39b);--lime:#e6f5c8;--coral:#ff6f59;--coralt:light-dark(#c8341f,#ff8a78)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+h1,h2,.big{font-family:"Inter Tight",Inter,system-ui,sans-serif;font-weight:700;line-height:1.05;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+.band{padding:20px max(5vw,16px,env(safe-area-inset-left,0px)) 28px max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1000px;margin:0 auto}
+.top{background:var(--g);color:#fff;display:flex;align-items:center;gap:12px;padding:calc(10px + env(safe-area-inset-top,0px)) max(5vw,16px) 0}
+.top h1{font-size:18px;flex:1}
+.icon{background:none;border:0;color:inherit;width:44px;height:44px;display:grid;place-items:center;border-radius:12px}
+.icon:hover{background:#ffffff1a}
+.hero{background:var(--g);color:#fff;position:relative;overflow:hidden}
+.hero .wrap{position:relative}
+.k{margin:0 0 6px;color:var(--lime);font-weight:500}
+.big{font-size:clamp(40px,11vw,56px);letter-spacing:-.02em}
+.sub{margin:4px 0 18px;color:#cfe3dc}
+.figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid #ffffff33;padding-top:12px;gap:10px}
+.figs div{display:flex;flex-direction:column}
+.figs span{font-size:13px;color:#cfe3dc}
+.figs b{font-size:18px;font-weight:600;font-variant-numeric:tabular-nums}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+.acts button,.btn{min-height:44px;padding:10px 18px;border-radius:12px;border:0;background:var(--lime);color:#0f2a24;font-weight:600}
+.acts .ghost{background:transparent;color:#fff;border:1.5px solid #ffffff66}
+.art{position:absolute;right:-10px;top:-6px;width:min(46%,260px);opacity:.9;pointer-events:none}
+h2{font-size:22px;margin:26px 0 12px}
+.h2row{display:flex;align-items:end;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.h2row h2{margin-bottom:12px}
+.link{background:none;border:0;color:var(--g2);font-weight:600;min-height:44px;padding:0 4px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:12px}
+.work{text-align:left;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:8px;width:100%}
+.work .wh{display:flex;justify-content:space-between;gap:8px;align-items:start}
+.work .wh b{font-size:17px}
+.chip{font-size:13px;padding:2px 10px;border-radius:99px;background:var(--lime);color:#0f2a24;white-space:nowrap}
+.chip.done{background:var(--g);color:#fff}
+.who{color:var(--mut);font-size:14px;margin-top:-6px}
+.bar{position:relative;height:12px;border-radius:99px;background:var(--line);overflow:hidden}
+.bar i,.bar s{position:absolute;left:0;top:0;bottom:0;border-radius:99px}
+.bar s{background:light-dark(#b9dccd,#2e5a4f)}
+.bar i{background:var(--g2)}
+.bar i.over{background:var(--coral)}
+.nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;font-size:13px;color:var(--mut)}
+.nums b{display:block;color:var(--ink);font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
+.due b{color:var(--coralt)}
+.adv b{color:var(--g2)}
+.row{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:12px 2px;min-height:56px}
+.row:hover{background:var(--card)}
+.rd{font-size:13px;color:var(--mut);line-height:1.25}
+.rm b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rm small{display:block;color:var(--mut);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ra{font-weight:600;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.ra.pay{color:var(--g2)}
+.ra small{display:block;font-weight:400;font-size:12px;color:var(--mut)}
+.day{display:flex;justify-content:space-between;font-size:13px;color:var(--mut);margin-top:14px;padding-bottom:4px;border-bottom:1px solid var(--line)}
+.empty{background:var(--card);border:1px dashed var(--line);border-radius:16px;padding:22px;color:var(--mut)}
+.empty b{color:var(--ink);display:block;margin-bottom:4px}
+.mon{display:flex;align-items:center;gap:6px;margin-bottom:14px}
+.mon b{font-size:17px;min-width:9em;text-align:center}
+.mon button{width:44px;height:44px;border-radius:12px;border:1.5px solid #ffffff55;background:none;color:#fff;font-size:22px;line-height:1}
+.cat{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;margin-bottom:14px}
+.cat .bar{grid-column:1/-1;height:10px}
+.cat span{font-weight:500}
+.cat em{font-style:normal;font-variant-numeric:tabular-nums;color:var(--mut);font-size:14px}
+.cat em.over{color:var(--coralt);font-weight:600}
+.tr{display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:10px;align-items:center;margin-bottom:10px;font-size:14px}
+.tr .bar{height:14px}
+.yrsw{display:flex;gap:8px;margin-bottom:12px}.yrsw button{width:44px;height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);font-size:20px}
+.h3{font:700 17px/1.2 "Inter Tight",Inter,sans-serif;margin:22px 0 10px}
+button.tr{width:100%;background:none;border:0;padding:4px 2px;text-align:left;border-radius:8px;min-height:36px}button.tr:hover{background:var(--card)}button.tr.cur span{font-weight:700;color:var(--g2)}
+.dfig small{display:block;font-size:13px;color:var(--mut)}
+.tr em{font-style:normal;color:var(--mut);font-variant-numeric:tabular-nums}
+input[type=search],.sheet input,.sheet select,.sheet textarea{width:100%;font-size:16px;min-height:46px;padding:10px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg)}
+input[type=search]{margin-bottom:6px}
+.tabs{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:1fr 1fr;background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px);z-index:5}
+.tabs a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0 10px;color:var(--mut);text-decoration:none;font-size:13px;font-weight:600;min-height:60px}
+.tabs a svg{width:24px;height:24px}
+.tabs a.on{color:var(--g2)}
+.status{margin:0;background:var(--lime);color:#0f2a24;padding:10px max(5vw,16px);font-size:14px}
+dialog.sheet{border:0;padding:0;width:min(560px,100%);max-height:92dvh;border-radius:20px;background:var(--bg);color:var(--ink);box-shadow:0 10px 40px #0005}
+dialog.sheet::backdrop{background:#0008}
+@media(max-width:600px){dialog.sheet{margin:auto 0 0;max-width:100%;border-radius:20px 20px 0 0}}
+.sh{position:sticky;top:0;background:var(--bg);display:flex;align-items:center;justify-content:space-between;padding:14px 16px 8px;border-bottom:1px solid var(--line);z-index:1}
+.sh h3{margin:0;font:700 20px/1.1 "Inter Tight",Inter,sans-serif}
+.sb{padding:12px 16px calc(20px + env(safe-area-inset-bottom,0px))}
+.fl{display:block;font-size:14px;font-weight:500;margin:12px 0 4px}
+.err{color:var(--coralt);font-size:14px;min-height:1.4em;margin:8px 0 0}
+.sbtns{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
+.sbtns .btn{background:var(--g);color:#fff;flex:1}
+.sbtns .del{background:none;border:1.5px solid var(--coral);color:var(--coralt);flex:0 0 auto}
+.sbtns .del.sure{background:var(--coral);color:#fff}
+.files{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.fthumb{position:relative;width:76px;height:76px;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:var(--card);display:grid;place-items:center;font-size:12px;font-weight:600;color:var(--mut);padding:0}
+.fthumb img{width:100%;height:100%;object-fit:cover}
+.fthumb .x{position:absolute;top:2px;right:2px;width:26px;height:26px;border-radius:99px;border:0;background:#000a;color:#fff;font-size:15px;line-height:1}
+.filebtn{display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;border-radius:12px;border:1.5px dashed var(--g2);color:var(--g2);font-weight:600;cursor:pointer;margin-top:8px}
+.crow{display:grid;grid-template-columns:minmax(0,1fr) 120px 44px;gap:8px;margin-bottom:8px}
+.crow button{border:0;background:var(--card);border-radius:12px}
+.dfig{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;background:var(--card);border-radius:14px;padding:12px;margin-bottom:12px}
+.dfig span{font-size:13px;color:var(--mut)}.dfig b{display:block;font-size:17px;font-variant-numeric:tabular-nums}
+.viewer img{width:100%;border-radius:12px}
+.tl{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-top:10px;font-size:15px}
+.tl h4{margin:0 0 2px;font:700 16px/1.2 "Inter Tight",Inter,sans-serif}
+.tl .meta{color:var(--mut);font-size:13px;margin:0 0 8px}
+.tl ul{list-style:none;margin:0;padding:0}
+.tl li{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--line)}
+.tl li b{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tl .tot{display:flex;justify-content:space-between;font-weight:700;padding-top:8px}
+.tl details{margin-top:8px}.tl summary{cursor:pointer;color:var(--g2);font-weight:600;min-height:32px}
+.tl pre{white-space:pre-wrap;font:inherit;margin:6px 0 0}
+.tl .btn{background:var(--g);color:#fff;margin-top:8px}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid var(--g2);border-right-color:transparent;border-radius:50%;margin-right:8px;vertical-align:-2px}
+@media(prefers-reduced-motion:no-preference){.spin{animation:sp 1s linear infinite}}@keyframes sp{to{transform:rotate(360deg)}}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));background:#0f1f1b;color:#fff;padding:8px 8px 8px 16px;border-radius:12px;display:flex;gap:10px;align-items:center;z-index:20;box-shadow:0 6px 20px #0004;max-width:calc(100% - 32px)}
+#toast button{background:none;border:0;color:var(--lime);font-weight:700;min-height:40px;padding:0 10px}
+#toast[hidden]{display:none}
+.note{font-size:13px;color:var(--mut)}
+@media(min-width:700px){.figs b{font-size:22px}}
+@media(prefers-reduced-motion:no-preference){.bar i,.bar s{transition:width .3s}}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chipb{min-height:40px;padding:6px 14px;border-radius:99px;border:1.5px solid var(--g2);background:var(--bg);color:var(--g2);font-weight:600}
+.tl .btn.gbtn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;flex:1;margin-top:0}
+.tl .btn.ghostb,.btn.ghostb{background:var(--bg);color:var(--g2);border:1.5px solid var(--g2);margin-top:0}
+.tl .sbtns{margin-top:10px}
+</style>
+
+</head>
+<body>
+<header class="top"><h1 id="appTitle">Land project</h1><button class="icon" id="setBtn" aria-label="Settings and backup"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></header>
+<p class="status" id="status" hidden></p>
+<main>
+<section id="v-land">
+  <div class="band hero"><div class="wrap">
+    <svg class="art" viewBox="0 0 260 180" aria-hidden="true"><path d="M0 150 Q70 112 140 132 T260 118 V180 H0z" fill="#0b5c4e"/><path d="M40 160 L210 140 L240 172 L20 180z" fill="#1d7a5f" stroke="#e6f5c8" stroke-width="2" stroke-dasharray="6 5"/><path d="M182 145 Q186 96 176 58" stroke="#8a6a3c" stroke-width="5" fill="none"/><g fill="#7fc08a"><path d="M176 58 Q150 44 126 60 Q152 52 176 60z"/><path d="M176 58 Q200 38 228 48 Q200 50 177 61z"/><path d="M176 58 Q170 30 150 20 Q172 36 178 59z"/><path d="M176 58 Q196 64 212 88 Q190 70 175 61z"/><path d="M176 58 Q152 66 140 90 Q158 70 177 60z"/></g><rect x="84" y="128" width="40" height="22" fill="#e6f5c8"/><path d="M80 129 L104 112 L128 129z" fill="#ff6f59"/></svg>
+    <p class="k" id="landName">Mangalore land</p>
+    <p class="big" id="dueBig">₹0</p>
+    <p class="sub">left to pay</p>
+    <div class="figs" id="landFigs"></div>
+    <div class="acts"><button data-add="bill">Add bill</button><button data-add="pay">Add payment</button><button data-add="work" class="ghost">New work</button></div>
+  </div></div>
+  <div class="band"><div class="wrap">
+    <h2>Works</h2>
+    <div id="works" class="grid"></div>
+    <div class="h2row"><h2>All bills and payments</h2><button class="link" id="copyLand">Copy as CSV</button></div>
+    <div id="act"></div>
+  </div></div>
+</section>
+<section id="v-budget" hidden>
+  <div class="band hero"><div class="wrap">
+    <div class="mon"><button id="prevM" aria-label="Previous month">‹</button><b id="monLbl"></b><button id="nextM" aria-label="Next month">›</button></div>
+    <p class="big" id="leftBig">₹0</p>
+    <p class="sub" id="leftSub">left this month</p>
+    <div class="figs" id="budFigs"></div>
+    <div class="acts"><button data-add="exp">Add expense</button><button data-add="inc" class="ghost">Add salary or income</button></div>
+  </div></div>
+  <div class="band"><div class="wrap">
+    <h2>Where the money went</h2>
+    <div id="cats"></div>
+    <div class="h2row"><h2>This month's entries</h2><button class="link" id="copyBud">Copy as CSV</button></div>
+    <input id="q" type="search" placeholder="Search expenses" aria-label="Search expenses">
+    <div id="exps"></div>
+    <div class="h2row"><h2 id="yrTitle">Year summary</h2><div class="yrsw"><button id="prevY" aria-label="Previous year">‹</button><button id="nextY" aria-label="Next year">›</button></div></div>
+    <div class="dfig" id="yrFigs"></div>
+    <h3 class="h3">Month by month</h3>
+    <div id="trend"></div>
+    <h3 class="h3">Where the money went this year</h3>
+    <div id="yrCats"></div>
+  </div></div>
+</section>
+</main>
+<nav class="tabs">
+  <a href="#land" id="t-land"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 20h18M5 20V10l7-5 7 5v10M10 20v-5h4v5"/></svg>Land</a>
+  <a href="#budget" id="t-budget"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 15h2"/></svg>Budget</a>
+</nav>
+<dialog class="sheet" id="sheet"><div class="sh"><h3 id="shTitle"></h3><button class="icon" data-close aria-label="Close" style="color:var(--ink)">✕</button></div><div class="sb" id="sb"></div></dialog>
+<div id="toast" hidden><span id="toastMsg"></span><button id="toastUndo">Undo</button></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const inr=n=>(n<0?'−':'')+'₹'+Math.round(Math.abs(n||0)).toLocaleString('en-IN');
+const pad=n=>String(n).padStart(2,'0');
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const pd=s=>{const [y,m,d]=String(s||'').split('-').map(Number);return new Date(y||1970,(m||1)-1,d||1)};
+const fmtD=s=>pd(s).toLocaleDateString('en-IN',{day:'numeric',month:'short'});
+const fmtY=s=>pd(s).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'});
+const monName=ym=>pd(ym+'-01').toLocaleDateString('en-IN',{month:'long',year:'numeric'});
+const monShort=ym=>pd(ym+'-01').toLocaleDateString('en-IN',{month:'short',year:'2-digit'});
+const addM=(ym,k)=>{const d=pd(ym+'-01');d.setMonth(d.getMonth()+k);return d.getFullYear()+'-'+pad(d.getMonth()+1)};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+
+const DEF_CATS=['Rent','Groceries','Food and dining','Transport and fuel','Bills and utilities','Phone and internet','Shopping','Health','Education','Entertainment','Family','EMI and loans','Savings and investments','Other'].map(n=>({n,lim:null}));
+let rows=new Map(),urls=new Map(),ym=today().slice(0,7),showAll=false,ready=false;
+
+/* ---------- Storage on this phone (IndexedDB) ---------- */
+let idb=null;
+const openDB=()=>new Promise((res,rej)=>{const r=indexedDB.open('land-budget',1);r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore('rows');d.createObjectStore('files')};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+const tx=(st,fn)=>new Promise((res,rej)=>{const t=idb.transaction(st,'readwrite');fn(t.objectStore(st));t.oncomplete=()=>res();t.onerror=t.onabort=()=>rej(t.error)});
+const getAll=st=>new Promise((res,rej)=>{const t=idb.transaction(st),s=t.objectStore(st),k=s.getAllKeys(),v=s.getAll();t.oncomplete=()=>res(k.result.map((x,i)=>[x,v.result[i]]));t.onerror=()=>rej(t.error)});
+async function save(id,d){await tx('rows',s=>s.put(d,id));rows.set(id,{...d,id});askPersist();render()}
+async function removeRow(id){await tx('rows',s=>s.delete(id));rows.delete(id);render()}
+async function putFile(blob){const id=uid();await tx('files',s=>s.put(blob,id));urls.set(id,URL.createObjectURL(blob));return {id,type:blob.type}}
+async function delFile(id){try{await tx('files',s=>s.delete(id))}catch{}const u=urls.get(id);if(u)URL.revokeObjectURL(u);urls.delete(id)}
+const furl=id=>urls.get(id)||'';
+let persistAsked=false;function askPersist(){if(persistAsked)return;persistAsked=true;navigator.storage?.persist?.().catch(()=>{})}
+
+const all=t=>[...rows.values()].filter(r=>r.t===t);
+const settings=()=>rows.get('settings')||{};
+const cats=()=>settings().cats?.length?settings().cats:DEF_CATS;
+const works=()=>all('work').sort((a,b)=>(a.status==='Completed')-(b.status==='Completed')||(a.created||0)-(b.created||0));
+const byDate=(a,b)=>String(b.date).localeCompare(String(a.date))||(b.created||0)-(a.created||0);
+function status(m,html){const s=$('#status');if(html)s.innerHTML=m;else s.textContent=m;s.hidden=!m}
+
+/* ---------- Land ---------- */
+function landCalc(){
+  const ws=works(),map=new Map(ws.map(w=>[w.id,{w,billed:0,paid:0,n:0}]));
+  for(const e of [...all('bill'),...all('pay')]){
+    let x=map.get(e.work);
+    if(!x){x={w:{id:e.work,name:'Unassigned',status:'Ongoing'},billed:0,paid:0,n:0};map.set(e.work,x)}
+    x[e.t==='bill'?'billed':'paid']+=+e.amt||0;x.n++;
+  }
+  const list=[...map.values()];let billed=0,paid=0,due=0,adv=0;
+  for(const x of list){x.bal=x.billed-x.paid;billed+=x.billed;paid+=x.paid;if(x.bal>0)due+=x.bal;else adv-=x.bal}
+  return {list,billed,paid,due,adv};
+}
+function nums(x){
+  const b=x.bal>0?`<div class="due">Balance<b>${inr(x.bal)}</b></div>`:x.bal<0?`<div class="adv">Advance held<b>${inr(-x.bal)}</b></div>`:`<div>Balance<b>₹0</b></div>`;
+  return `<div class="nums"><div>Billed<b>${inr(x.billed)}</b></div><div>Paid<b>${inr(x.paid)}</b></div>${b}</div>`;
+}
+function barHtml(x){const est=+x.w.est||0,sc=Math.max(est,x.billed,x.paid)||1;return `<div class="bar" aria-hidden="true"><s style="width:${x.billed/sc*100}%"></s><i style="width:${x.paid/sc*100}%"></i></div>`}
+function entryRow(e,wn){
+  const isB=e.t==='bill',f=(e.files||[]).length;
+  const label=isB?'Bill':(e.kind==='Advance'?'Advance':'Payment');
+  const sub=[e.note,e.t==='pay'?e.mode:'',f?f+(f>1?' files':' file')+((e.files||[]).some(x=>x.ocr)?', text read':''):''].filter(Boolean).join(' · ');
+  return `<button class="row" data-e="${esc(e.id)}"><span class="rd">${esc(fmtD(e.date))}<br>${esc(pd(e.date).getFullYear())}</span><span class="rm"><b>${esc(label)}${wn?' · '+esc(wn):''}</b><small>${esc(sub)||'&nbsp;'}</small></span><span class="ra ${isB?'':'pay'}">${inr(e.amt)}<small>${isB?'billed':'paid'}</small></span></button>`;
+}
+function renderLand(){
+  const c=landCalc(),s=settings();
+  $('#landName').textContent=s.name||'Mangalore land';
+  $('#dueBig').textContent=inr(c.due);
+  $('#landFigs').innerHTML=`<div><span>Total billed</span><b>${inr(c.billed)}</b></div><div><span>Total paid</span><b>${inr(c.paid)}</b></div><div><span>Advance held</span><b>${inr(c.adv)}</b></div>`;
+  $('#works').innerHTML=c.list.length?c.list.map(x=>`<button class="work" data-w="${esc(x.w.id)}"><div class="wh"><b>${esc(x.w.name)}</b><span class="chip ${x.w.status==='Completed'?'done':''}">${esc(x.w.status||'Ongoing')}</span></div>${x.w.who?`<div class="who">${esc(x.w.who)}</div>`:''}${barHtml(x)}${nums(x)}${+x.w.est?`<div class="note">Estimate ${inr(x.w.est)}${x.w.est>x.paid?' · '+inr(x.w.est-x.paid)+' still to pay on estimate':''}</div>`:''}</button>`).join('')
+    :`<div class="empty"><b>No works yet</b>Add each job on the land, like a compound wall, borewell or fencing. Then add its bills and the advances you pay.<div class="acts"><button class="btn" data-add="work">Add your first work</button></div></div>`;
+  const ents=[...all('bill'),...all('pay')].sort(byDate),wn=new Map(works().map(w=>[w.id,w.name]));
+  const shown=showAll?ents:ents.slice(0,25);
+  $('#act').innerHTML=ents.length?shown.map(e=>entryRow(e,wn.get(e.work)||'Unassigned')).join('')+(ents.length>shown.length?`<button class="link" id="more">Show all ${ents.length}</button>`:''):`<p class="note">Bills and payments you add will be listed here, newest first.</p>`;
+}
+
+/* ---------- Budget ---------- */
+function monthData(m){
+  const inc=all('inc').filter(r=>String(r.date).startsWith(m)),exp=all('exp').filter(r=>String(r.date).startsWith(m));
+  return {inc,exp,si:inc.reduce((a,r)=>a+(+r.amt||0),0),se:exp.reduce((a,r)=>a+(+r.amt||0),0)};
+}
+function renderBudget(){
+  const d=monthData(ym);
+  $('#monLbl').textContent=monName(ym);
+  $('#leftBig').textContent=inr(d.si-d.se);
+  $('#leftSub').textContent=d.si-d.se<0?'overspent this month':'left this month';
+  const saved=d.si?Math.round((d.si-d.se)/d.si*100):0;
+  $('#budFigs').innerHTML=`<div><span>Income</span><b>${inr(d.si)}</b></div><div><span>Spent</span><b>${inr(d.se)}</b></div><div><span>Saved</span><b>${d.si?saved+'%':'–'}</b></div>`;
+  const agg=new Map(cats().map(c=>[c.n,{n:c.n,lim:+c.lim||0,amt:0}]));
+  for(const e of d.exp){const k=e.cat||'Other';if(!agg.has(k))agg.set(k,{n:k,lim:0,amt:0});agg.get(k).amt+=+e.amt||0}
+  const used=[...agg.values()].filter(c=>c.amt||c.lim).sort((a,b)=>b.amt-a.amt),mx=Math.max(1,...used.map(c=>Math.max(c.amt,c.lim)));
+  $('#cats').innerHTML=used.length?used.map(c=>{const over=c.lim&&c.amt>c.lim;return `<div class="cat"><span>${esc(c.n)}</span><em class="${over?'over':''}">${inr(c.amt)}${c.lim?' of '+inr(c.lim):''}${over?' · over by '+inr(c.amt-c.lim):''}</em><div class="bar">${c.lim?`<s style="width:${c.lim/mx*100}%"></s>`:''}<i class="${over?'over':''}" style="width:${c.amt/mx*100}%"></i></div></div>`}).join('')
+    :`<div class="empty"><b>Nothing spent in ${esc(monName(ym))} yet</b>Add your salary for the month, then each expense as you spend. You can set a monthly limit for any category in settings.</div>`;
+  const q=$('#q').value.trim().toLowerCase();
+  const list=[...d.inc,...d.exp].filter(r=>!q||[r.note,r.cat,r.src,r.mode].join(' ').toLowerCase().includes(q)).sort(byDate);
+  let html='',cd='';
+  for(const r of list){
+    if(r.date!==cd){cd=r.date;const tot=list.filter(x=>x.date===cd&&x.t==='exp').reduce((a,x)=>a+(+x.amt||0),0);html+=`<div class="day"><span>${esc(fmtY(cd))}</span><span>${tot?'spent '+inr(tot):''}</span></div>`}
+    const isI=r.t==='inc';
+    html+=`<button class="row" data-e="${esc(r.id)}"><span class="rd">${isI?'Income':'Expense'}</span><span class="rm"><b>${esc(isI?(r.src||'Income'):(r.note||r.cat))}</b><small>${esc(isI?(r.note||''):[r.note?r.cat:'',r.mode].filter(Boolean).join(' · '))||'&nbsp;'}</small></span><span class="ra ${isI?'pay':''}">${isI?'+':''}${inr(r.amt)}</span></button>`;
+  }
+  $('#exps').innerHTML=html||`<p class="note">${q?'No entries match your search.':'No entries this month.'}</p>`;
+  renderYear();
+}
+function renderYear(){
+  const y=ym.slice(0,4),md=Array.from({length:12},(_,i)=>y+'-'+pad(i+1)).map(m=>({m,...monthData(m)})),tm=Math.max(1,...md.map(x=>Math.max(x.si,x.se)));
+  const ti=md.reduce((a,x)=>a+x.si,0),te=md.reduce((a,x)=>a+x.se,0),act=md.filter(x=>x.si||x.se).length;
+  $('#yrTitle').textContent='Year '+y;
+  $('#yrFigs').innerHTML=`<div><span>Income</span><b>${inr(ti)}</b></div><div><span>Spent</span><b>${inr(te)}</b>${act?`<small>about ${inr(te/act)} a month</small>`:''}</div><div><span>${ti-te<0?'Overspent':'Saved'}</span><b style="color:${ti-te<0?'var(--coralt)':'var(--g2)'}">${inr(Math.abs(ti-te))}</b>${ti?`<small>${Math.round((ti-te)/ti*100)}% of income</small>`:''}</div>`;
+  $('#trend').innerHTML=md.map(x=>`<button class="tr ${x.m===ym?'cur':''}" data-ym="${x.m}"><span>${esc(monShort(x.m))}</span><div class="bar"><s style="width:${x.si/tm*100}%"></s><i class="${x.se>x.si&&x.si?'over':''}" style="width:${x.se/tm*100}%"></i></div><em>${x.si||x.se?inr(x.se)+(x.si?' of '+inr(x.si):''):'–'}</em></button>`).join('')+`<p class="note">Dark bar: spent. Light bar behind it: income that month. Tap a month to open it.</p>`;
+  const agg=new Map();for(const x of md)for(const e of x.exp){const k=e.cat||'Other';agg.set(k,(agg.get(k)||0)+(+e.amt||0))}
+  const cs=[...agg].sort((a,b)=>b[1]-a[1]),cm=cs[0]?.[1]||1;
+  $('#yrCats').innerHTML=cs.length?cs.map(([n,a])=>`<div class="cat"><span>${esc(n)}</span><em>${inr(a)} · ${Math.round(a/te*100)}%</em><div class="bar"><i style="width:${a/cm*100}%"></i></div></div>`).join(''):`<p class="note">No expenses recorded in ${esc(y)} yet.</p>`;
+}
+
+function render(){
+  renderLand();renderBudget();backupNudge();
+  if($('#sheet').open&&cur?.view==='work')openWork(cur.id);else if($('#sheet').open&&cur?.view==='file')openViewer(cur.fid,cur.back);
+}
+
+/* ---------- Routing ---------- */
+function route(){
+  const b=location.hash==='#budget';
+  $('#v-land').hidden=b;$('#v-budget').hidden=!b;
+  $('#t-land').classList.toggle('on',!b);$('#t-budget').classList.toggle('on',b);
+  $('#appTitle').textContent=b?'Monthly budget':'Land project';
+}
+addEventListener('hashchange',route);route();
+
+/* ---------- Forms ---------- */
+const FORMS={
+  work:{title:'Work',f:[['name','Work name, e.g. Compound wall','text',1],['who','Contractor or person','text'],['est','Estimated or agreed cost (₹)','num'],['status','Status','sel',0,['Ongoing','Completed']],['note','Notes','area']]},
+  bill:{title:'Bill',f:[['work','For which work','work',1],['date','Bill date','date',1],['amt','Bill amount (₹)','num',1],['note','What the bill is for','text'],['files','Photo or PDF of the bill','file']]},
+  pay:{title:'Payment',f:[['work','Paid for which work','work',1],['kind','Type','sel',0,['Advance','Payment against bill']],['date','Date paid','date',1],['amt','Amount paid (₹)','num',1],['mode','Paid by','sel',0,['Cash','UPI','Bank transfer','Cheque']],['note','Note','text'],['files','Receipt (optional)','file']]},
+  inc:{title:'Income',f:[['src','Source','sel',0,['Salary','Bonus','Rent received','Interest','Other']],['date','Date received','date',1],['amt','Amount (₹)','num',1],['note','Note','text']]},
+  exp:{title:'Expense',f:[['amt','Amount (₹)','num',1],['cat','Category','cat',1],['note','What for','text'],['date','Date','date',1],['mode','Paid by','sel',0,['UPI','Cash','Card','Bank transfer']]]}
+};
+let cur=null,files=[],removed=[],uploading=0;
+function opts(list,v){return list.map(([val,lab])=>`<option value="${esc(val)}" ${val===v?'selected':''}>${esc(lab)}</option>`).join('')}
+function fieldHtml([k,label,type,req,o],v){
+  const id='f-'+k;
+  if(type==='file')return `<label class="fl">${esc(label)}</label><div class="files" id="fileList"></div><label class="filebtn">Attach photo or PDF<input id="f-file" type="file" accept="image/*,application/pdf" multiple hidden></label><div id="trList"></div>`;
+  let inp;
+  if(type==='sel')inp=`<select id="${id}">${opts(o.map(x=>[x,x]),v)}</select>`;
+  else if(type==='work')inp=`<select id="${id}" required>${opts(works().map(w=>[w.id,w.name]),v)}</select>`;
+  else if(type==='cat'){const l=cats().map(c=>c.n);if(v&&!l.includes(v))l.push(v);inp=`<select id="${id}">${opts(l.map(x=>[x,x]),v)}</select>`}
+  else if(type==='area')inp=`<textarea id="${id}" rows="3">${esc(v)}</textarea>`;
+  else inp=`<input id="${id}" type="${type==='num'?'number':type}" ${type==='num'?'inputmode="decimal" step="any" min="0"':''} value="${esc(v??'')}" ${req?'required':''}>`;
+  return `<label class="fl" for="${id}">${esc(label)}</label>${inp}`;
+}
+function openSheet(title,html){$('#shTitle').textContent=title;$('#sb').innerHTML=html;const d=$('#sheet');if(!d.open)d.showModal()}
+function openForm(kind,id,preset){
+  if(!ready)return;
+  if((kind==='bill'||kind==='pay')&&!works().length){openForm('work',null,{_then:kind});return}
+  const F=FORMS[kind],r=id?rows.get(id):null,v={...(r||{}),...(preset||{})};
+  if(!r){v.date??=((kind==='inc'||kind==='exp')&&ym!==today().slice(0,7)?ym+'-01':today());if(kind==='inc'&&settings().salary)v.amt??=settings().salary}
+  cur={kind,id,then:preset?._then};files=(r?.files||[]).map(f=>({...f}));removed=[];uploading=0;
+  openSheet((r?'Edit ':'Add ')+F.title.toLowerCase(),`<form id="frm" novalidate>${preset?._then?'<p class="note">Add the work first, then you can add its bills and payments.</p>':''}${F.f.map(f=>fieldHtml(f,v[f[0]])).join('')}<p class="err" id="ferr"></p><div class="sbtns">${r?'<button type="button" class="btn del" id="delBtn">Delete</button>':''}<button class="btn" id="saveBtn">Save</button></div></form>`);
+  drawFiles();
+  if(!r)setTimeout(()=>$('#frm [required]')?.focus(),50);
+}
+function drawFiles(){
+  const el=$('#fileList');if(!el)return;
+  el.innerHTML=files.map((f,i)=>`<div class="fthumb">${/^image\//.test(f.type)?`<img src="${esc(furl(f.id))}" alt="">`:'PDF'}<button type="button" class="x" data-rf="${i}" aria-label="Remove file">✕</button></div>`).join('')+(uploading?`<div class="fthumb">Adding…</div>`:'');
+  const tb=$('#trList');if(tb)tb.innerHTML=files.map(f=>readHtml(f,true)).join('');
+}
+async function shrink(f){
+  if(!/^image\/(jpeg|png|webp)$/.test(f.type))return f;
+  try{const b=await createImageBitmap(f),s=Math.min(1,2000/Math.max(b.width,b.height));if(s===1&&f.size<1.2e6)return f;
+    const c=document.createElement('canvas');c.width=Math.round(b.width*s);c.height=Math.round(b.height*s);c.getContext('2d').drawImage(b,0,0,c.width,c.height);
+    return await new Promise(r=>c.toBlob(x=>r(x||f),'image/jpeg',.85));}catch{return f}
+}
+async function addFiles(list){
+  for(const f of list){
+    uploading++;drawFiles();
+    try{const blob=await shrink(f);const fo=await putFile(blob);fo.name=f.name;files.push(fo);if(/^image\//.test(blob.type)&&cur&&(cur.kind==='bill'||cur.kind==='pay'))readBill(fo,cur)}
+    catch(e){$('#ferr').textContent='Couldn’t add that file. Your phone may be out of space.'}
+    uploading--;drawFiles();
+  }
+}
+async function submit(){
+  const {kind,id}=cur,F=FORMS[kind],r=id?rows.get(id):null,d={...(r||{})};delete d.id;d.t=kind;
+  const err=m=>{$('#ferr').textContent=m};
+  if(uploading)return err('Wait for the file to finish adding.');
+  for(const [k,label,type,req] of F.f){
+    if(type==='file'){d.files=files.map(f=>({...f}));continue}
+    const el=$('#f-'+k);if(!el)continue;let v=el.value.trim();
+    if(type==='num'){v=v===''?null:+v;if(req&&!(v>0))return err('Enter the amount.');if(v!=null&&!(v>=0))return err('Enter a valid amount.')}
+    else if(req&&!v)return err(label.replace(/,.*$/,'')+' is needed.');
+    d[k]=v;
+  }
+  d.upd=Date.now();if(!r)d.created=Date.now();
+  const nid=id||uid(),btn=$('#saveBtn');btn.disabled=true;btn.textContent='Saving…';
+  try{
+    await save(nid,d);cur.saved=true;cur.savedId=nid;
+    for(const x of removed)delFile(x);
+    if(cur.then){openForm(cur.then,null,{work:nid})}else closeSheet();
+  }catch(e){btn.disabled=false;btn.textContent='Save';err('Couldn’t save. Your phone may be out of space.')}
+}
+function closeSheet(){$('#sheet').close()}
+$('#sheet').addEventListener('close',()=>{
+  if(cur&&!cur.view&&!cur.saved){const keep=new Set((cur.id?rows.get(cur.id)?.files||[]:[]).map(f=>f.id));for(const f of files)if(!keep.has(f.id))delFile(f.id)}
+  cur=null;
+});
+$('#sb').addEventListener('submit',e=>{e.preventDefault();if(cur&&!cur.view)submit()});
+$('#sb').addEventListener('change',e=>{if(e.target.id==='f-file'){addFiles([...e.target.files]);e.target.value=''}if(e.target.id==='restoreFile'&&e.target.files[0])pickRestore(e.target.files[0])});
+
+/* ---------- Reading Kannada bills on the phone ---------- */
+let ocrW=null,ocrP=null,ocrBusy=null;const work=new Map();
+const loadScript=src=>new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=rej;document.head.append(s)});
+function getOcr(){
+  if(ocrW)return Promise.resolve(ocrW);
+  ocrP??=(async()=>{
+    await loadScript('vendor/tesseract.min.js');
+    const w=await Tesseract.createWorker('kan+eng',1,{workerPath:'vendor/worker.min.js',corePath:'vendor/core',langPath:'vendor/lang',gzip:true,
+      logger:m=>{if(!ocrBusy)return;const p=Math.round((m.progress||0)*100);work.set(ocrBusy,/recogn/.test(m.status)?`Reading the bill… ${p}%`:`Getting the Kannada reader ready (first time only)… ${p}%`);refreshRead()}});
+    return ocrW=w;
+  })().catch(e=>{ocrP=null;throw e});
+  return ocrP;
+}
+const KN='೦೧೨೩೪೫೬೭೮೯';
+const knDigits=s=>s.replace(/[೦-೯]/g,c=>KN.indexOf(c));
+function amounts(text){
+  const out=new Set();
+  for(const m of knDigits(text).matchAll(/(?:₹|rs\.?|ರೂ\.?)?\s*(\d{1,3}(?:,\d{2,3})+|\d+)(?:\.(\d{1,2}))?/gi)){
+    const n=+(m[1].replace(/,/g,'')+(m[2]?'.'+m[2]:''));
+    if(n>=10&&n<1e8&&!(n>=1990&&n<=2099&&!m[1].includes(',')))out.add(n);
+  }
+  return [...out].sort((a,b)=>b-a).slice(0,4);
+}
+let queue=Promise.resolve();
+function readBill(f,ctx){
+  work.set(f.id,'Waiting to read…');refreshRead();
+  queue=queue.then(async()=>{
+    ocrBusy=f.id;
+    try{
+      work.set(f.id,'Getting the Kannada reader ready…');refreshRead();
+      const w=await getOcr();
+      const blob=await fetch(furl(f.id)).then(r=>r.blob());
+      const {data}=await w.recognize(blob);
+      const text=(data.text||'').replace(/\n{3,}/g,'\n\n').trim();
+      f.ocr={text,nums:amounts(text),at:Date.now()};
+      work.delete(f.id);
+      const eid=ctx?.savedId||ctx?.id;
+      if(eid&&(!cur||cur!==ctx||ctx.saved)){const r=rows.get(eid);if(r&&(r.files||[]).some(x=>x.id===f.id)){const d={...r};delete d.id;d.files=r.files.map(x=>x.id===f.id?{...x,ocr:f.ocr}:x);await save(eid,d)}}
+    }catch(e){work.set(f.id,'err')}
+    ocrBusy=null;refreshRead();
+  });
+}
+function readHtml(f,inForm){
+  if(!/^image\//.test(f.type))return inForm?'<p class="note">Bill reading works on photos. For a PDF bill, also attach a photo or screenshot of it.</p>':'';
+  const w=work.get(f.id);
+  if(w&&w!=='err')return `<div class="tl"><span class="spin"></span>${esc(w)}</div>`;
+  const o=f.ocr;
+  if(!o)return `<div class="tl">${w==='err'?'<p class="err" style="margin:0">Couldn’t read this photo.</p>':'<p class="meta" style="margin:0">Text on this bill hasn’t been read yet.</p>'}<button type="button" class="btn" data-read="${esc(f.id)}">${w==='err'?'Try again':'Read text on bill'}</button></div>`;
+  const gt='https://translate.google.com/?sl=kn&tl=en&op=translate&text='+encodeURIComponent(o.text.slice(0,4000));
+  return `<div class="tl"><h4>Text on the bill</h4>${o.text?`<pre>${esc(o.text)}</pre>`:'<p class="meta">No text could be found. Try a clearer, straight photo in good light.</p>'}
+  ${inForm&&o.nums?.length?`<p class="meta" style="margin:10px 0 4px">Amounts found. Tap one to use it as the amount:</p><div class="chips">${o.nums.map(n=>`<button type="button" class="chipb" data-amt="${n}">${inr(n)}</button>`).join('')}</div>`:''}
+  ${o.text?`<div class="sbtns" style="margin-top:10px"><a class="btn gbtn" href="${esc(gt)}" target="_blank" rel="noopener">Translate to English</a><button type="button" class="btn ghostb" data-copytxt="${esc(f.id)}">Copy text</button></div>`:''}
+  <p class="meta" style="margin:8px 0 0">The text is read on your phone. “Translate to English” opens Google Translate, which needs internet. Handwritten bills read poorly: for those, point Google Lens at the paper bill.</p>
+  <button type="button" class="link" data-read="${esc(f.id)}">Read again</button></div>`;
+}
+function refreshRead(){if(!$('#sheet').open)return;if(cur&&!cur.view)drawFiles();else if(cur?.view==='file')openViewer(cur.fid,cur.back)}
+
+/* ---------- Delete with undo ---------- */
+let undoT=null,undoData=null;
+async function del(id){
+  const r=rows.get(id);if(!r)return;
+  if(r.t==='work'&&[...all('bill'),...all('pay')].some(e=>e.work===id)){$('#ferr').textContent='This work has bills or payments. Delete or move them first.';return}
+  const data={...r};delete data.id;
+  try{cur.saved=true;await removeRow(id);closeSheet();showUndo(r.t==='work'?'Work deleted':'Entry deleted',id,data)}
+  catch{$('#ferr').textContent='Couldn’t delete. Try again.'}
+}
+function finishUndo(){if(undoData)for(const f of undoData.data.files||[])delFile(f.id);undoData=null;$('#toast').hidden=true}
+function showUndo(msg,id,data){clearTimeout(undoT);finishUndo();undoData={id,data};$('#toastMsg').textContent=msg;$('#toast').hidden=false;undoT=setTimeout(finishUndo,7000)}
+$('#toastUndo').addEventListener('click',async()=>{clearTimeout(undoT);const u=undoData;undoData=null;$('#toast').hidden=true;if(u)try{await save(u.id,u.data)}catch{status('Couldn’t restore that entry.')}});
+
+/* ---------- Work detail & file viewer ---------- */
+function openWork(id){
+  const c=landCalc(),x=c.list.find(v=>v.w.id===id);if(!x)return closeSheet();
+  const ents=[...all('bill'),...all('pay')].filter(e=>e.work===id).sort(byDate);
+  cur={view:'work',id};
+  openSheet(x.w.name,`${x.w.who?`<p class="note" style="margin-top:0">${esc(x.w.who)}${x.w.note?' · '+esc(x.w.note):''}</p>`:''}<div class="dfig"><div><span>Billed</span><b>${inr(x.billed)}</b></div><div><span>Paid</span><b>${inr(x.paid)}</b></div><div><span>${x.bal<0?'Advance held':'Balance to pay'}</span><b style="color:${x.bal>0?'var(--coralt)':'var(--g2)'}">${inr(Math.abs(x.bal))}</b></div></div>${+x.w.est?`<p class="note">Estimate ${inr(x.w.est)}</p>`:''}
+  <div class="sbtns" style="margin:0 0 8px"><button class="btn" data-add="bill" data-pw="${esc(id)}">Add bill</button><button class="btn" data-add="pay" data-pw="${esc(id)}">Add payment</button></div>
+  ${ents.map(e=>entryRow(e)+((e.files||[]).length?`<div class="files" style="margin:-4px 0 8px 76px">${e.files.map(f=>`<button class="fthumb" data-view="${esc(f.id)}" aria-label="Open file">${/^image\//.test(f.type)?`<img src="${esc(furl(f.id))}" alt="">`:'PDF'}</button>`).join('')}</div>`:'')).join('')||'<p class="note">No bills or payments for this work yet.</p>'}
+  <div class="sbtns"><button class="btn del" data-ew="${esc(id)}" style="flex:1;border-color:var(--line);color:var(--ink)">Edit work details</button></div>`);
+}
+function fileOwner(fid){const e=[...rows.values()].find(r=>(r.files||[]).some(x=>x.id===fid));return {e,f:e?.files.find(x=>x.id===fid)}}
+function openViewer(fid,back){
+  if(back===undefined)back=cur?.view==='work'?cur.id:null;
+  const {e,f}=fileOwner(fid);if(!f)return back?openWork(back):closeSheet();
+  cur={view:'file',fid,back,eid:e.id};
+  const url=furl(fid),img=/^image\//.test(f.type);
+  openSheet('Bill file',`<div class="viewer">${readHtml(f,false)}${img?`<img src="${esc(url)}" alt="Bill" style="margin-top:12px">`:`<p><a class="link" href="${esc(url)}" target="_blank" rel="noopener">Open PDF</a></p>`}${back?`<div class="sbtns"><button class="btn" data-back="${esc(back)}">Back</button></div>`:''}</div>`);
+}
+
+/* ---------- Settings & backup ---------- */
+const catRow=(c,i)=>`<div class="crow"><input id="c-n-${i}" value="${esc(c.n)}" aria-label="Category name"><input id="c-l-${i}" type="number" inputmode="decimal" min="0" value="${esc(c.lim??'')}" placeholder="No limit" aria-label="Monthly limit"><button type="button" data-rc aria-label="Remove category">✕</button></div>`;
+const ago=t=>{if(!t)return 'never';const d=Math.floor((Date.now()-t)/864e5);return d<1?'today':d===1?'yesterday':d+' days ago'};
+function openSettings(){
+  if(!ready)return;
+  const s=settings();cur={view:'set'};
+  openSheet('Settings and backup',`<div class="tl" style="margin-top:0"><h4>Backup</h4><p class="meta">Your records and bill photos are saved only on this phone. Last backup: <b>${esc(ago(s.lastBackup))}</b>. Save a backup file regularly and keep it in Google Drive or send it to yourself on WhatsApp, so nothing is lost if the phone is lost or changed.</p>
+  <div class="sbtns"><button type="button" class="btn" id="bkShare">Save backup</button><label class="btn ghostb" style="display:inline-flex;align-items:center;justify-content:center;cursor:pointer">Restore from backup<input type="file" id="restoreFile" accept=".json,application/json" hidden></label></div><p class="err" id="bkMsg"></p></div>
+  <form id="sfrm"><label class="fl" for="s-name">Land project name</label><input id="s-name" value="${esc(s.name||'Mangalore land')}">
+  <label class="fl" for="s-sal">Usual monthly salary (₹)</label><input id="s-sal" type="number" inputmode="decimal" min="0" value="${esc(s.salary??'')}"><p class="note">Filled in for you when you add salary.</p>
+  <label class="fl">Expense categories and monthly limits (₹, optional)</label><div id="crows">${cats().map((c,i)=>catRow(c,i)).join('')}</div>
+  <button type="button" class="filebtn" id="addCat">Add category</button><p class="err" id="ferr"></p><div class="sbtns"><button class="btn">Save settings</button></div></form>`);
+}
+$('#sb').addEventListener('submit',async e=>{
+  if(e.target.id!=='sfrm')return;e.preventDefault();
+  const cs=[...document.querySelectorAll('#crows .crow')].map(r=>{const [n,l]=r.querySelectorAll('input');return {n:n.value.trim(),lim:l.value===''?null:+l.value}}).filter(c=>c.n);
+  const sal=$('#s-sal').value;
+  try{await save('settings',{...settings(),id:undefined,t:'set',name:$('#s-name').value.trim()||'Mangalore land',salary:sal===''?null:+sal,cats:cs.length?cs:DEF_CATS,upd:Date.now()});closeSheet()}
+  catch{$('#ferr').textContent='Couldn’t save settings. Try again.'}
+});
+const b64=blob=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=rej;r.readAsDataURL(blob)});
+async function makeBackup(){
+  const out={app:'land-budget',version:1,savedAt:new Date().toISOString(),rows:{},files:{}};
+  for(const [k,v] of await getAll('rows'))out.rows[k]=v;
+  for(const [k,v] of await getAll('files'))out.files[k]={type:v.type,data:await b64(v)};
+  return new File([JSON.stringify(out)],'land-budget-backup-'+today()+'.json',{type:'application/json'});
+}
+async function doBackup(){
+  const m=$('#bkMsg');m.style.color='';m.textContent='Preparing backup…';
+  try{
+    const file=await makeBackup();let ok=false;
+    if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file],title:'Land and budget backup'});ok=true}catch(e){if(e?.name==='AbortError'){m.textContent='';return}}}
+    if(!ok){const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
+    const s=settings();await save('settings',{...s,id:undefined,t:'set',lastBackup:Date.now()});
+    m.style.color='var(--g2)';m.textContent=`Backup saved (${(file.size/1e6).toFixed(1)} MB). Keep the file somewhere safe.`;
+  }catch{m.textContent='Couldn’t make the backup. Try again.'}
+}
+let pending=null;
+async function pickRestore(file){
+  const m=$('#bkMsg');m.style.color='';m.textContent='Reading backup…';
+  try{const d=JSON.parse(await file.text());if(d?.app!=='land-budget'||typeof d.rows!=='object')throw 0;pending=d;
+    const n=Object.keys(d.rows).length,f=Object.keys(d.files||{}).length;
+    m.innerHTML=`Backup from ${esc(new Date(d.savedAt).toLocaleString('en-IN'))} with ${n} records and ${f} files. Entries in the backup replace the same entries on this phone; anything else stays. <button type="button" class="btn" id="doRestore" style="margin-top:8px;width:100%">Restore now</button>`;
+  }catch{pending=null;m.textContent='That file isn’t a backup from this app.'}
+}
+async function doRestore(){
+  const d=pending,m=$('#bkMsg');if(!d)return;pending=null;m.textContent='Restoring…';
+  try{
+    for(const [k,v] of Object.entries(d.files||{})){const bin=atob(v.data),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);const blob=new Blob([u],{type:v.type});await tx('files',s=>s.put(blob,k));const o=urls.get(k);if(o)URL.revokeObjectURL(o);urls.set(k,URL.createObjectURL(blob))}
+    await tx('rows',s=>{for(const [k,v] of Object.entries(d.rows))s.put(v,k)});
+    for(const [k,v] of Object.entries(d.rows))rows.set(k,{...v,id:k});
+    render();m.style.color='var(--g2)';m.textContent='Restored.';
+  }catch{m.textContent='Restore failed. Your phone may be out of space.'}
+}
+function backupNudge(){
+  const s=settings(),n=rows.size-(rows.has('settings')?1:0);
+  if(n>=5&&(!s.lastBackup||Date.now()-s.lastBackup>30*864e5))status(`It’s been ${s.lastBackup?'over a month':'a while'} since your last backup. <button class="link" id="nudge" style="min-height:0;color:inherit;text-decoration:underline">Save a backup</button>`,true);
+  else if($('#nudge'))status('');
+}
+
+/* ---------- CSV ---------- */
+const csv=a=>a.map(r=>r.map(v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(',')).join('\n');
+function landRows(){const wn=new Map(works().map(w=>[w.id,w.name]));return [...all('bill'),...all('pay')].sort(byDate).map(e=>({Date:e.date,Work:wn.get(e.work)||'',Type:e.t==='bill'?'Bill':e.kind,Amount:e.amt,'Paid by':e.mode||'',Note:e.note||'',Files:(e.files||[]).length}))}
+function budRows(){const d=monthData(ym);return [...d.inc,...d.exp].sort(byDate).map(r=>({Date:r.date,Type:r.t==='inc'?'Income':'Expense',Category:r.t==='inc'?r.src:r.cat,Amount:r.amt,'Paid by':r.mode||'',Note:r.note||''}))}
+async function copy(rs,btn){const t=rs.length?csv([Object.keys(rs[0]),...rs.map(Object.values)]):'';try{await navigator.clipboard.writeText(t);btn.textContent='Copied'}catch{btn.textContent='Copy not allowed'}setTimeout(()=>btn.textContent='Copy as CSV',2000)}
+$('#copyLand').addEventListener('click',e=>copy(landRows(),e.target));
+$('#copyBud').addEventListener('click',e=>copy(budRows(),e.target));
+
+/* ---------- Clicks ---------- */
+document.addEventListener('click',e=>{
+  const t=e.target.closest('button,[data-close]');if(!t)return;
+  if(t.matches('[data-close]'))return closeSheet();
+  if(t.dataset.add)return openForm(t.dataset.add,null,t.dataset.pw?{work:t.dataset.pw}:null);
+  if(t.dataset.w)return openWork(t.dataset.w);
+  if(t.dataset.ew)return openForm('work',t.dataset.ew);
+  if(t.dataset.e){const r=rows.get(t.dataset.e);if(r)openForm(r.t,r.id);return}
+  if(t.dataset.view)return openViewer(t.dataset.view);
+  if(t.dataset.back)return openWork(t.dataset.back);
+  if(t.dataset.read){const id=t.dataset.read;if(cur&&!cur.view){const f=files.find(x=>x.id===id);if(f)readBill(f,cur)}else{const {e:o,f}=fileOwner(id);if(f)readBill({...f},{id:o.id,saved:true})}return}
+  if(t.dataset.amt){const a=$('#f-amt');if(a)a.value=t.dataset.amt;return}
+  if(t.dataset.copytxt){const f=(cur&&!cur.view?files.find(x=>x.id===t.dataset.copytxt):fileOwner(t.dataset.copytxt).f);navigator.clipboard?.writeText(f?.ocr?.text||'').then(()=>{t.textContent='Copied'},()=>{t.textContent='Copy not allowed'});return}
+  if(t.dataset.rf!=null){const [f]=files.splice(+t.dataset.rf,1);if(f)removed.push(f.id);return drawFiles()}
+  if(t.matches('[data-rc]'))return t.closest('.crow').remove();
+  if(t.id==='addCat'){$('#crows').insertAdjacentHTML('beforeend',catRow({n:'',lim:null},'n'+Date.now()));return}
+  if(t.id==='delBtn'){if(t.classList.contains('sure'))return del(cur.id);t.classList.add('sure');t.textContent='Tap again to delete';return}
+  if(t.id==='more'){showAll=true;return renderLand()}
+  if(t.id==='prevM'){ym=addM(ym,-1);return renderBudget()}
+  if(t.id==='nextM'){ym=addM(ym,1);return renderBudget()}
+  if(t.id==='prevY'){ym=addM(ym,-12);return renderBudget()}
+  if(t.id==='nextY'){ym=addM(ym,12);return renderBudget()}
+  if(t.dataset.ym){ym=t.dataset.ym;renderBudget();return scrollTo({top:0,behavior:'smooth'})}
+  if(t.id==='setBtn'||t.id==='nudge')return openSettings();
+  if(t.id==='bkShare')return doBackup();
+  if(t.id==='doRestore')return doRestore();
+});
+$('#q').addEventListener('input',renderBudget);
+
+/* ---------- Start ---------- */
+render();
+(async()=>{
+  try{
+    idb=await openDB();
+    for(const [k,v] of await getAll('rows'))rows.set(k,{...v,id:k});
+    for(const [k,v] of await getAll('files'))urls.set(k,URL.createObjectURL(v));
+    ready=true;render();
+  }catch{status('This browser can’t save data. In private or incognito mode nothing is kept; open the app normally.')}
+})();
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>

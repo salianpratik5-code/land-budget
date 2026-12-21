@@ -142,6 +142,9 @@ dialog.sheet::backdrop{background:#0008}
 .tl .btn.gbtn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;flex:1;margin-top:0}
 .tl .btn.ghostb,.btn.ghostb{background:var(--bg);color:var(--g2);border:1.5px solid var(--g2);margin-top:0}
 .tl .sbtns{margin-top:10px}
+.tl .btn.lensb{width:100%;margin-top:4px}
+.tl textarea{width:100%;font-size:16px;padding:10px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg)}
+.tl details summary{min-height:44px;display:flex;align-items:center}
 </style>
 
 </head>
@@ -252,7 +255,7 @@ function barHtml(x){const est=+x.w.est||0,sc=Math.max(est,x.billed,x.paid)||1;re
 function entryRow(e,wn){
   const isB=e.t==='bill',f=(e.files||[]).length;
   const label=isB?'Bill':(e.kind==='Advance'?'Advance':'Payment');
-  const sub=[e.note,e.t==='pay'?e.mode:'',f?f+(f>1?' files':' file')+((e.files||[]).some(x=>x.ocr)?', text read':''):''].filter(Boolean).join(' · ');
+  const sub=[e.note,e.t==='pay'?e.mode:'',f?f+(f>1?' files':' file')+((e.files||[]).some(x=>x.en)?', in English':''):''].filter(Boolean).join(' · ');
   return `<button class="row" data-e="${esc(e.id)}"><span class="rd">${esc(fmtD(e.date))}<br>${esc(pd(e.date).getFullYear())}</span><span class="rm"><b>${esc(label)}${wn?' · '+esc(wn):''}</b><small>${esc(sub)||'&nbsp;'}</small></span><span class="ra ${isB?'':'pay'}">${inr(e.amt)}<small>${isB?'billed':'paid'}</small></span></button>`;
 }
 function renderLand(){
@@ -393,7 +396,7 @@ async function submit(){
 function closeSheet(){$('#sheet').close()}
 $('#sheet').addEventListener('close',()=>{
   if(cur&&!cur.view&&!cur.saved){const keep=new Set((cur.id?rows.get(cur.id)?.files||[]:[]).map(f=>f.id));for(const f of files)if(!keep.has(f.id))delFile(f.id)}
-  cur=null;
+  cur=null;enDraft.clear();
 });
 $('#sb').addEventListener('submit',e=>{e.preventDefault();if(cur&&!cur.view)submit()});
 $('#sb').addEventListener('change',e=>{if(e.target.id==='f-file'){addFiles([...e.target.files]);e.target.value=''}if(e.target.id==='restoreFile'&&e.target.files[0])pickRestore(e.target.files[0])});
@@ -406,7 +409,7 @@ function getOcr(){
   ocrP??=(async()=>{
     await loadScript('vendor/tesseract.min.js');
     const w=await Tesseract.createWorker('kan+eng',1,{workerPath:'vendor/worker.min.js',corePath:'vendor/core',langPath:'vendor/lang',gzip:true,
-      logger:m=>{if(!ocrBusy)return;const p=Math.round((m.progress||0)*100);work.set(ocrBusy,/recogn/.test(m.status)?`Reading the bill… ${p}%`:`Getting the Kannada reader ready (first time only)… ${p}%`);refreshRead()}});
+      logger:m=>{if(!ocrBusy)return;const p=Math.round((m.progress||0)*100);const t=/recogn/.test(m.status)?`Reading printed text… ${p}%`:`Getting the Kannada reader ready (first time only)… ${p}%`;work.set(ocrBusy,t);const el=document.getElementById('rd-'+ocrBusy);if(el)el.textContent=t}});
     return ocrW=w;
   })().catch(e=>{ocrP=null;throw e});
   return ocrP;
@@ -427,12 +430,12 @@ function readBill(f,ctx){
   queue=queue.then(async()=>{
     ocrBusy=f.id;
     try{
-      work.set(f.id,'Getting the Kannada reader ready…');refreshRead();
+      work.set(f.id,'Getting the Kannada reader ready…');const el=document.getElementById('rd-'+f.id);if(el)el.textContent=work.get(f.id);
       const w=await getOcr();
       const blob=await fetch(furl(f.id)).then(r=>r.blob());
       const {data}=await w.recognize(blob);
       const text=(data.text||'').replace(/\n{3,}/g,'\n\n').trim();
-      f.ocr={text,nums:amounts(text),at:Date.now()};
+      f.ocr={text,nums:amounts(text),conf:Math.round(data.confidence||0),at:Date.now()};
       work.delete(f.id);
       const eid=ctx?.savedId||ctx?.id;
       if(eid&&(!cur||cur!==ctx||ctx.saved)){const r=rows.get(eid);if(r&&(r.files||[]).some(x=>x.id===f.id)){const d={...r};delete d.id;d.files=r.files.map(x=>x.id===f.id?{...x,ocr:f.ocr}:x);await save(eid,d)}}
@@ -441,17 +444,40 @@ function readBill(f,ctx){
   });
 }
 function readHtml(f,inForm){
-  if(!/^image\//.test(f.type))return inForm?'<p class="note">Bill reading works on photos. For a PDF bill, also attach a photo or screenshot of it.</p>':'';
-  const w=work.get(f.id);
-  if(w&&w!=='err')return `<div class="tl"><span class="spin"></span>${esc(w)}</div>`;
-  const o=f.ocr;
-  if(!o)return `<div class="tl">${w==='err'?'<p class="err" style="margin:0">Couldn’t read this photo.</p>':'<p class="meta" style="margin:0">Text on this bill hasn’t been read yet.</p>'}<button type="button" class="btn" data-read="${esc(f.id)}">${w==='err'?'Try again':'Read text on bill'}</button></div>`;
-  const gt='https://translate.google.com/?sl=kn&tl=en&op=translate&text='+encodeURIComponent(o.text.slice(0,4000));
-  return `<div class="tl"><h4>Text on the bill</h4>${o.text?`<pre>${esc(o.text)}</pre>`:'<p class="meta">No text could be found. Try a clearer, straight photo in good light.</p>'}
-  ${inForm&&o.nums?.length?`<p class="meta" style="margin:10px 0 4px">Amounts found. Tap one to use it as the amount:</p><div class="chips">${o.nums.map(n=>`<button type="button" class="chipb" data-amt="${n}">${inr(n)}</button>`).join('')}</div>`:''}
-  ${o.text?`<div class="sbtns" style="margin-top:10px"><a class="btn gbtn" href="${esc(gt)}" target="_blank" rel="noopener">Translate to English</a><button type="button" class="btn ghostb" data-copytxt="${esc(f.id)}">Copy text</button></div>`:''}
-  <p class="meta" style="margin:8px 0 0">The text is read on your phone. “Translate to English” opens Google Translate, which needs internet. Handwritten bills read poorly: for those, point Google Lens at the paper bill.</p>
-  <button type="button" class="link" data-read="${esc(f.id)}">Read again</button></div>`;
+  if(!/^image\//.test(f.type))return inForm?'<p class="note">For a PDF bill, also attach a photo or screenshot of it to translate it.</p>':'';
+  const id=esc(f.id),w=work.get(f.id),o=f.ocr,en=enDraft.has(f.id)?enDraft.get(f.id):(f.en||'');
+  let phone='';
+  if(w&&w!=='err')phone=`<p class="meta" style="margin:0"><span class="spin"></span><span id="rd-${id}">${esc(w)}</span></p>`;
+  else if(!o)phone=`${w==='err'?'<p class="err" style="margin:0">Couldn’t read this photo.</p>':''}<button type="button" class="link" data-read="${id}">Read printed text on the phone</button>`;
+  else if(!o.text||(o.conf!=null&&o.conf<60))phone=`<p class="meta" style="margin:0">This bill looks handwritten, so the phone’s reader can’t read it reliably. Use Google Lens above.</p>${o.text?`<details><summary>Text the phone found</summary><pre>${esc(o.text)}</pre></details>`:''}`;
+  else{const gt='https://translate.google.com/?sl=kn&tl=en&op=translate&text='+encodeURIComponent(o.text.slice(0,4000));
+    phone=`<details ${inForm?'':'open'}><summary>Printed text read on the phone</summary><pre>${esc(o.text)}</pre>
+    <div class="sbtns"><a class="btn ghostb gbtn" href="${esc(gt)}" target="_blank" rel="noopener">Google Translate</a><button type="button" class="btn ghostb" data-copytxt="${id}">Copy text</button></div></details>
+    ${inForm&&o.nums?.length?`<p class="meta" style="margin:10px 0 4px">Amounts found. Tap one to use it as the bill amount:</p><div class="chips">${o.nums.map(n=>`<button type="button" class="chipb" data-amt="${n}">${inr(n)}</button>`).join('')}</div>`:''}`}
+  return `<div class="tl"><h4>Bill in English</h4>
+  <button type="button" class="btn lensb" data-lens="${id}">Translate with Google Lens</button>
+  <p class="meta" style="margin:8px 0 0">Lens opens with this photo. Tap <b>Translate</b>, then <b>Select all</b> and <b>Copy</b>, come back here and paste below.</p>
+  <p class="err" id="lm-${id}"></p>
+  <label class="fl" for="en-${id}" style="margin-top:4px">English text of this bill</label>
+  <textarea id="en-${id}" data-en="${id}" rows="5" placeholder="Paste the English from Google Lens here, or type it">${esc(en)}</textarea>
+  ${inForm?'<p class="meta" style="margin:4px 0 0">Saved with the bill when you tap Save.</p>':`<div class="sbtns"><button type="button" class="btn" data-saveen="${id}">Save English</button></div><p class="meta" id="es-${id}" style="margin:4px 0 0"></p>`}
+  <div style="border-top:1px solid var(--line);margin-top:12px;padding-top:8px">${phone}</div></div>`;
+}
+const enDraft=new Map();
+$('#sb').addEventListener('input',e=>{const id=e.target.dataset?.en;if(!id)return;enDraft.set(id,e.target.value);if(cur&&!cur.view){const f=files.find(x=>x.id===id);if(f)f.en=e.target.value}});
+async function lens(fid){
+  const m=$('#lm-'+CSS.escape(fid));
+  try{
+    const blob=await fetch(furl(fid)).then(r=>r.blob());
+    const file=new File([blob],'bill.'+(/png/.test(blob.type)?'png':'jpg'),{type:blob.type||'image/jpeg'});
+    if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file]})}catch(e){}if(m)m.textContent='';return}
+  }catch{}
+  if(m)m.textContent='This phone can’t send the photo directly. Open Google Lens (or the Google app’s camera icon) and point it at the paper bill, then tap Translate.';
+}
+async function saveEn(fid){
+  const {e}=fileOwner(fid),el=$('#en-'+CSS.escape(fid)),msg=$('#es-'+CSS.escape(fid));if(!e||!el)return;
+  const d={...e};delete d.id;d.files=e.files.map(x=>x.id===fid?{...x,en:el.value.trim()}:x);
+  try{await save(e.id,d);enDraft.delete(fid);const m2=$('#es-'+CSS.escape(fid));if(m2)m2.textContent='Saved.'}catch{if(msg)msg.textContent='Couldn’t save. Try again.'}
 }
 function refreshRead(){if(!$('#sheet').open)return;if(cur&&!cur.view)drawFiles();else if(cur?.view==='file')openViewer(cur.fid,cur.back)}
 
@@ -566,6 +592,8 @@ document.addEventListener('click',e=>{
   if(t.dataset.view)return openViewer(t.dataset.view);
   if(t.dataset.back)return openWork(t.dataset.back);
   if(t.dataset.read){const id=t.dataset.read;if(cur&&!cur.view){const f=files.find(x=>x.id===id);if(f)readBill(f,cur)}else{const {e:o,f}=fileOwner(id);if(f)readBill({...f},{id:o.id,saved:true})}return}
+  if(t.dataset.lens)return lens(t.dataset.lens);
+  if(t.dataset.saveen)return saveEn(t.dataset.saveen);
   if(t.dataset.amt){const a=$('#f-amt');if(a)a.value=t.dataset.amt;return}
   if(t.dataset.copytxt){const f=(cur&&!cur.view?files.find(x=>x.id===t.dataset.copytxt):fileOwner(t.dataset.copytxt).f);navigator.clipboard?.writeText(f?.ocr?.text||'').then(()=>{t.textContent='Copied'},()=>{t.textContent='Copy not allowed'});return}
   if(t.dataset.rf!=null){const [f]=files.splice(+t.dataset.rf,1);if(f)removed.push(f.id);return drawFiles()}

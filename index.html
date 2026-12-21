@@ -449,9 +449,9 @@ function readHtml(f,inForm){
   let phone='';
   if(w&&w!=='err')phone=`<p class="meta" style="margin:0"><span class="spin"></span><span id="rd-${id}">${esc(w)}</span></p>`;
   else if(!o)phone=`${w==='err'?'<p class="err" style="margin:0">Couldn’t read this photo.</p>':''}<button type="button" class="link" data-read="${id}">Read printed text on the phone</button>`;
-  else if(!o.text||(o.conf!=null&&o.conf<60))phone=`<p class="meta" style="margin:0">This bill looks handwritten, so the phone’s reader can’t read it reliably. Use Google Lens above.</p>${o.text?`<details><summary>Text the phone found</summary><pre>${esc(o.text)}</pre></details>`:''}`;
+  else if(!o.text||o.conf==null||o.conf<80)phone=`<p class="meta" style="margin:0">This bill looks handwritten, so the phone’s reader can’t read it reliably. Use Google Lens above.</p>${o.text?`<details><summary>Text the phone found</summary><pre>${esc(o.text)}</pre></details>`:''}`;
   else{const gt='https://translate.google.com/?sl=kn&tl=en&op=translate&text='+encodeURIComponent(o.text.slice(0,4000));
-    phone=`<details ${inForm?'':'open'}><summary>Printed text read on the phone</summary><pre>${esc(o.text)}</pre>
+    phone=`<details><summary>Printed text read on the phone</summary><pre>${esc(o.text)}</pre>
     <div class="sbtns"><a class="btn ghostb gbtn" href="${esc(gt)}" target="_blank" rel="noopener">Google Translate</a><button type="button" class="btn ghostb" data-copytxt="${id}">Copy text</button></div></details>
     ${inForm&&o.nums?.length?`<p class="meta" style="margin:10px 0 4px">Amounts found. Tap one to use it as the bill amount:</p><div class="chips">${o.nums.map(n=>`<button type="button" class="chipb" data-amt="${n}">${inr(n)}</button>`).join('')}</div>`:''}`}
   return `<div class="tl"><h4>Bill in English</h4>
@@ -521,7 +521,7 @@ function openSettings(){
   const s=settings();cur={view:'set'};
   openSheet('Settings and backup',`<div class="tl" style="margin-top:0"><h4>Backup</h4><p class="meta">Your records and bill photos are saved only on this phone. Last backup: <b>${esc(ago(s.lastBackup))}</b>. Save a backup file regularly and keep it in Google Drive or send it to yourself on WhatsApp, so nothing is lost if the phone is lost or changed.</p>
   <div class="sbtns"><button type="button" class="btn" id="bkShare">Save backup</button><label class="btn ghostb" style="display:inline-flex;align-items:center;justify-content:center;cursor:pointer">Restore from backup<input type="file" id="restoreFile" accept=".json,application/json" hidden></label></div><p class="err" id="bkMsg"></p></div>
-  <form id="sfrm"><label class="fl" for="s-name">Land project name</label><input id="s-name" value="${esc(s.name||'Mangalore land')}">
+  <p class="note" style="margin:0 0 8px">App version 3 (with Google Lens). If you don’t see a “Translate with Google Lens” button on bills, close the app fully and open it again with internet.</p><form id="sfrm"><label class="fl" for="s-name">Land project name</label><input id="s-name" value="${esc(s.name||'Mangalore land')}">
   <label class="fl" for="s-sal">Usual monthly salary (₹)</label><input id="s-sal" type="number" inputmode="decimal" min="0" value="${esc(s.salary??'')}"><p class="note">Filled in for you when you add salary.</p>
   <label class="fl">Expense categories and monthly limits (₹, optional)</label><div id="crows">${cats().map((c,i)=>catRow(c,i)).join('')}</div>
   <button type="button" class="filebtn" id="addCat">Add category</button><p class="err" id="ferr"></p><div class="sbtns"><button class="btn">Save settings</button></div></form>`);
@@ -622,7 +622,11 @@ render();
     ready=true;render();
   }catch{status('This browser can’t save data. In private or incognito mode nothing is kept; open the app normally.')}
 })();
-if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator&&location.protocol==='https:'){
+  const had=!!navigator.serviceWorker.controller;let reloaded=false;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!reloaded&&!$('#sheet').open){reloaded=true;location.reload()}});
+  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});
+}
 }
 </script>
 </body>

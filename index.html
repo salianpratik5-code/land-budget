@@ -92,10 +92,26 @@ button.tr{width:100%;background:none;border:0;padding:4px 2px;text-align:left;bo
 .tr em{font-style:normal;color:var(--mut);font-variant-numeric:tabular-nums}
 input[type=search],.sheet input,.sheet select,.sheet textarea{width:100%;font-size:16px;min-height:46px;padding:10px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg)}
 input[type=search]{margin-bottom:6px}
-.tabs{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:1fr 1fr;background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px);z-index:5}
+.tabs{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px);z-index:5}
 .tabs a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0 10px;color:var(--mut);text-decoration:none;font-size:13px;font-weight:600;min-height:60px}
 .tabs a svg{width:24px;height:24px}
 .tabs a.on{color:var(--g2)}
+.plus{justify-self:center;align-self:center;width:54px;height:54px;border-radius:18px;border:0;background:var(--g);color:#fff;display:grid;place-items:center;box-shadow:0 4px 12px #0003}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tile{display:flex;flex-direction:column;gap:2px;text-align:left;text-decoration:none;color:#fff;background:#ffffff14;border:1px solid #ffffff2e;border-radius:16px;padding:14px}
+.tile span{font-size:14px;color:#cfe3dc}.tile b{font:700 clamp(22px,7vw,30px)/1.15 "Inter Tight",Inter,sans-serif;font-variant-numeric:tabular-nums}.tile small{font-size:13px;color:var(--lime)}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px;margin-bottom:16px}
+.seg button{border:0;background:none;border-radius:10px;min-height:44px;font-weight:600;font-size:15px;color:var(--mut);padding:0 4px}
+.seg button[aria-pressed=true]{background:var(--g);color:#fff}
+.item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;min-height:60px;padding:10px 2px;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);color:inherit;text-decoration:none}
+.item b{display:block;font-weight:600}.item small{display:block;font-size:13px;color:var(--mut)}
+.item .amt{text-align:right;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}.item .amt.due{color:var(--coralt)}.item .amt.adv{color:var(--g2)}
+.item .btn{background:var(--g);color:#fff}
+.quick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.quick>*{display:flex;align-items:center;justify-content:center;text-align:center;min-height:60px;padding:10px;border-radius:14px;border:1px solid var(--line);background:var(--card);font-weight:600;cursor:pointer}
+.quick .main{grid-column:1/-1;background:var(--g);color:#fff;border-color:transparent;flex-direction:column}.quick .main small{font-weight:400;color:#cfe3dc}
+.quick label:focus-within{outline:3px solid var(--coral);outline-offset:2px}
+.vh{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
 .status{margin:0;background:var(--lime);color:#0f2a24;padding:10px max(5vw,16px);font-size:14px}
 dialog.sheet{border:0;padding:0;width:min(560px,100%);max-height:92dvh;border-radius:20px;background:var(--bg);color:var(--ink);box-shadow:0 10px 40px #0005}
 dialog.sheet::backdrop{background:#0008}
@@ -152,28 +168,42 @@ dialog.sheet::backdrop{background:#0008}
 <header class="top"><h1 id="appTitle">Land project</h1><button class="icon" id="setBtn" aria-label="Settings and backup"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></header>
 <p class="status" id="status" hidden></p>
 <main>
-<section id="v-land">
+<section id="v-home">
+  <div class="band hero"><div class="wrap">
+    <p class="k" id="homeDate"></p>
+    <div class="tiles" id="tiles"></div>
+  </div></div>
+  <div class="band"><div class="wrap">
+    <h2 style="margin-top:6px">Needs attention</h2><div id="todo"></div>
+    <div id="comingBox"><h2>Coming up this month</h2><div id="coming"></div></div>
+    <h2>Recent</h2><div id="recent"></div>
+  </div></div>
+</section>
+<section id="v-land" hidden>
   <div class="band hero"><div class="wrap">
     <svg class="art" viewBox="0 0 260 180" aria-hidden="true"><path d="M0 150 Q70 112 140 132 T260 118 V180 H0z" fill="#0b5c4e"/><path d="M40 160 L210 140 L240 172 L20 180z" fill="#1d7a5f" stroke="#e6f5c8" stroke-width="2" stroke-dasharray="6 5"/><path d="M182 145 Q186 96 176 58" stroke="#8a6a3c" stroke-width="5" fill="none"/><g fill="#7fc08a"><path d="M176 58 Q150 44 126 60 Q152 52 176 60z"/><path d="M176 58 Q200 38 228 48 Q200 50 177 61z"/><path d="M176 58 Q170 30 150 20 Q172 36 178 59z"/><path d="M176 58 Q196 64 212 88 Q190 70 175 61z"/><path d="M176 58 Q152 66 140 90 Q158 70 177 60z"/></g><rect x="84" y="128" width="40" height="22" fill="#e6f5c8"/><path d="M80 129 L104 112 L128 129z" fill="#ff6f59"/></svg>
     <p class="k" id="landName">Mangalore land</p>
     <p class="big" id="dueBig">₹0</p>
     <p class="sub">left to pay</p>
     <div class="figs" id="landFigs"></div>
-    <div class="acts"><button data-add="bill">Add bill</button><button data-add="pay">Add payment</button><button data-add="work" class="ghost">New work</button></div>
+    <div class="acts"><button data-add="bill">Add bill</button><button data-add="pay">Add payment</button></div>
   </div></div>
   <div class="band"><div class="wrap">
-    <h2>Works</h2>
-    <div id="works" class="grid"></div>
-    <div class="h2row"><h2>All bills and payments</h2><button class="link" id="copyLand">Copy as CSV</button></div>
-    <input id="lq" type="search" placeholder="Search bills and payments" aria-label="Search bills and payments">
-    <div id="act"></div>
+    <div class="seg" id="seg" role="group" aria-label="Show"><button data-seg="works" aria-pressed="true">Works</button><button data-seg="people" aria-pressed="false">Contractors</button><button data-seg="entries" aria-pressed="false">Entries</button></div>
+    <div id="s-works"><div id="works" class="grid"></div><button class="filebtn" data-add="work">New work</button></div>
+    <div id="s-people" hidden><div id="people"></div></div>
+    <div id="s-entries" hidden>
+      <div class="h2row"><h2 style="margin-top:0">Bills and payments</h2><button class="link" id="copyLand">Copy as CSV</button></div>
+      <input id="lq" type="search" placeholder="Search bills and payments" aria-label="Search bills and payments">
+      <div id="act"></div>
+    </div>
   </div></div>
 </section>
 <section id="v-budget" hidden>
   <div class="band hero"><div class="wrap">
     <div class="mon"><button id="prevM" aria-label="Previous month">‹</button><b id="monLbl"></b><button id="nextM" aria-label="Next month">›</button></div>
     <p class="big" id="leftBig">₹0</p>
-    <p class="sub" id="leftSub">left this month</p>
+    <p class="sub"><span id="leftSub">left this month</span><span id="perDay"></span></p>
     <div class="figs" id="budFigs"></div>
     <div class="acts"><button data-add="exp">Add expense</button><button data-add="inc" class="ghost">Add salary or income</button></div>
   </div></div>
@@ -183,6 +213,12 @@ dialog.sheet::backdrop{background:#0008}
     <div class="h2row"><h2>This month's entries</h2><button class="link" id="copyBud">Copy as CSV</button></div>
     <input id="q" type="search" placeholder="Search expenses" aria-label="Search expenses">
     <div id="exps"></div>
+  </div></div>
+</section>
+<section id="v-reports" hidden>
+  <div class="band"><div class="wrap">
+    <h2 style="margin-top:0">Land spending by work</h2>
+    <div id="landRep"></div>
     <div class="h2row"><h2 id="yrTitle">Year summary</h2><div class="yrsw"><button id="prevY" aria-label="Previous year">‹</button><button id="nextY" aria-label="Next year">›</button></div></div>
     <div class="dfig" id="yrFigs"></div>
     <h3 class="h3">Month by month</h3>
@@ -193,8 +229,11 @@ dialog.sheet::backdrop{background:#0008}
 </section>
 </main>
 <nav class="tabs">
-  <a href="#land" id="t-land"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 20h18M5 20V10l7-5 7 5v10M10 20v-5h4v5"/></svg>Land</a>
-  <a href="#budget" id="t-budget"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 15h2"/></svg>Budget</a>
+  <a href="#home" id="t-home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v10h14V10M10 20v-6h4v6"/></svg>Home</a>
+  <a href="#land" id="t-land"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 20h18M6 20c0-6 2-10 6-13M12 7c-1-3-4-4-7-3 1 3 4 4 7 3zM12 7c1-3 4-4 7-2-1 3-4 4-7 2z"/></svg>Land</a>
+  <button class="plus" id="plus" aria-label="Add"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+  <a href="#budget" id="t-budget"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 15h2"/></svg>Budget</a>
+  <a href="#reports" id="t-reports"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 20h16M7 16v-5M12 16V6M17 16v-8"/></svg>Reports</a>
 </nav>
 <dialog class="sheet" id="sheet"><div class="sh"><h3 id="shTitle"></h3><button class="icon" data-close aria-label="Close" style="color:var(--ink)">✕</button></div><div class="sb" id="sb"></div></dialog>
 <div id="toast" hidden><span id="toastMsg"></span><button id="toastUndo">Undo</button></div>
@@ -256,8 +295,8 @@ function barHtml(x){const est=+x.w.est||0,sc=Math.max(est,x.billed,x.paid)||1;re
 function entryRow(e,wn){
   const isB=e.t==='bill',f=(e.files||[]).length;
   const label=isB?'Bill':(e.kind==='Advance'?'Advance':'Payment');
-  const sub=[isB&&+e.paid?inr(e.paid)+' paid':'',e.note,e.t==='pay'?e.mode:'',f?f+(f>1?' files':' file')+((e.files||[]).some(x=>x.en||isEng(x))?', in English':''):''].filter(Boolean).join(' · ');
-  return `<button class="row" data-e="${esc(e.id)}"><span class="rd">${esc(fmtD(e.date))}<br>${esc(pd(e.date).getFullYear())}</span><span class="rm"><b>${esc(label)}${wn?' · '+esc(wn):''}</b><small>${esc(sub)||'&nbsp;'}</small></span><span class="ra ${isB?'':'pay'}">${inr(e.amt)}<small>${isB?'billed':'paid'}</small></span></button>`;
+  const sub=[wn?label:'',isB&&+e.paid?inr(e.paid)+' paid':'',e.note,e.t==='pay'?e.mode:'',f?f+(f>1?' files':' file')+((e.files||[]).some(x=>x.en||isEng(x))?', in English':''):''].filter(Boolean).join(' · ');
+  return `<button class="row" data-e="${esc(e.id)}"><span class="rd">${esc(fmtD(e.date))}${String(e.date).slice(0,4)===today().slice(0,4)?'':'<br>'+esc(pd(e.date).getFullYear())}</span><span class="rm"><b>${esc(wn||label)}</b><small>${esc(sub)||'&nbsp;'}</small></span><span class="ra ${isB?'':'pay'}">${inr(e.amt)}<small>${isB?'billed':'paid'}</small></span></button>`;
 }
 function renderLand(){
   const c=landCalc(),s=settings();
@@ -275,6 +314,69 @@ function renderLand(){
   $('#act').innerHTML=(q&&ents.length?`<p class="note">${ents.length} found: ${inr(sum('b'))} billed, ${inr(sum('p'))} paid</p>`:'')+(ents.length?shown.map(e=>entryRow(e,wn.get(e.work)||'Unassigned')).join('')+(ents.length>shown.length?`<button class="link" id="more">Show all ${ents.length}</button>`:''):`<p class="note">${q?'No bills or payments match your search.':'Bills and payments you add will be listed here, newest first.'}</p>`);
 }
 
+/* ---------- Contractors ---------- */
+function people(){
+  const m=new Map();
+  for(const x of landCalc().list){const n=(x.w.who||'').trim(),k=n.toLowerCase();if(!m.has(k))m.set(k,{k,name:n||'No contractor name',list:[],billed:0,paid:0});const g=m.get(k);g.list.push(x);g.billed+=x.billed;g.paid+=x.paid}
+  return [...m.values()].map(g=>({...g,bal:g.billed-g.paid})).sort((a,b)=>b.bal-a.bal);
+}
+const balAmt=b=>`<span class="amt ${b>0?'due':b<0?'adv':''}">${b?inr(Math.abs(b)):'Settled'}${b?`<small>${b>0?'you owe':'advance held'}</small>`:''}</span>`;
+function renderPeople(){
+  const l=people();
+  $('#people').innerHTML=l.length?l.map(g=>`<button class="item" data-person="${esc(g.k)}"><span><b>${esc(g.name)}</b><small>${esc(g.list.map(x=>x.w.name).join(', '))}</small></span>${balAmt(g.bal)}</button>`).join(''):'<p class="note">Add a work with a contractor’s name to see what you owe each person.</p>';
+}
+function openPerson(k){
+  const g=people().find(x=>x.k===k);if(!g)return closeSheet();
+  cur={view:'person',id:k};
+  const ids=new Map(g.list.map(x=>[x.w.id,x.w.name])),ents=[...all('bill'),...all('pay')].filter(e=>ids.has(e.work)).sort(byDate);
+  openSheet(g.name,`<div class="dfig"><div><span>Billed</span><b>${inr(g.billed)}</b></div><div><span>Paid</span><b>${inr(g.paid)}</b></div><div><span>${g.bal<0?'Advance held':'You owe'}</span><b style="color:${g.bal>0?'var(--coralt)':'var(--g2)'}">${inr(Math.abs(g.bal))}</b></div></div>
+  ${ents.length?`<button type="button" class="filebtn" data-pstmt="${esc(k)}" style="margin:0">Share statement</button>`:''}
+  <h3 class="h3">Works</h3>${g.list.map(x=>`<button class="item" data-w="${esc(x.w.id)}"><span><b>${esc(x.w.name)}</b><small>${esc(x.w.status||'Ongoing')}</small></span>${balAmt(x.bal)}</button>`).join('')}
+  <h3 class="h3">Bills and payments</h3>${ents.map(e=>entryRow(e,ids.get(e.work))).join('')||'<p class="note">Nothing added yet.</p>'}`);
+}
+
+/* ---------- Home ---------- */
+const expKey=e=>(e.cat||'')+'|'+(e.note||'').trim().toLowerCase();
+// Monthly repeating expenses not yet added this month.
+function upcoming(){
+  const m=today().slice(0,7),last=new Map();
+  for(const e of all('exp').sort(byDate))if(!last.has(expKey(e)))last.set(expKey(e),e);
+  const end=new Date(+m.slice(0,4),+m.slice(5),0).getDate();
+  return [...last.values()].filter(e=>e.rep==='Every month'&&String(e.date).slice(0,7)<m).map(e=>({e,due:m+'-'+pad(Math.min(+String(e.date).slice(8),end))})).sort((a,b)=>a.due.localeCompare(b.due));
+}
+function dayBudget(){
+  const m=today().slice(0,7),d=monthData(m);if(!d.si)return null;
+  const days=new Date(+m.slice(0,4),+m.slice(5),0).getDate()-+today().slice(8)+1,left=d.si-d.se-upcoming().reduce((a,u)=>a+(+u.e.amt||0),0);
+  return {days,per:Math.floor(Math.max(0,left)/days)};
+}
+function renderHome(){
+  const c=landCalc(),m=today().slice(0,7),d=monthData(m),db=dayBudget(),up=upcoming();
+  $('#homeDate').textContent=pd(today()).toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long'});
+  const owe=c.list.filter(x=>x.bal>0).sort((a,b)=>b.bal-a.bal);
+  $('#tiles').innerHTML=`<a class="tile" href="#land"><span>Land: left to pay</span><b>${inr(c.due)}</b><small>${owe.length?`on ${owe.length} work${owe.length>1?'s':''}`:'Nothing due'}</small></a><a class="tile" href="#budget"><span>${d.si-d.se<0?'Budget: overspent':'Budget: left'}</span><b>${inr(Math.abs(d.si-d.se))}</b><small>${db?`about ${inr(db.per)} a day`:'Add your salary'}</small></a>`;
+  const T=owe.slice(0,4).map(x=>`<button class="item" data-w="${esc(x.w.id)}"><span><b>Pay ${esc(x.w.who||x.w.name)}</b><small>${esc(x.w.who?x.w.name:'Balance on bills')}</small></span><span class="amt due">${inr(x.bal)}</span></button>`);
+  if(owe.length>4)T.push(`<a class="item" href="#land"><span><b>${owe.length-4} more to pay</b></span><span class="amt">See all</span></a>`);
+  for(const x of c.list)if(+x.w.est&&x.billed>+x.w.est)T.push(`<button class="item" data-w="${esc(x.w.id)}"><span><b>${esc(x.w.name)} is over its estimate</b><small>Billed ${inr(x.billed)}, estimate ${inr(x.w.est)}</small></span><span class="amt due">+${inr(x.billed-x.w.est)}</span></button>`);
+  for(const k of cats()){const lim=+k.lim||0,a=d.exp.filter(e=>(e.cat||'Other')===k.n).reduce((t,e)=>t+(+e.amt||0),0);if(lim&&a>lim)T.push(`<a class="item" href="#budget"><span><b>${esc(k.n)} is over its limit</b><small>${inr(a)} spent, limit ${inr(lim)}</small></span><span class="amt due">+${inr(a-lim)}</span></a>`)}
+  const any=rows.size>(rows.has('settings')?1:0);
+  $('#todo').innerHTML=T.join('')||(any?'<p class="note">Nothing needs attention. You’re all caught up.</p>':'<div class="empty"><b>Welcome</b>Tap the + button below to scan your first bill, add a work on your land, or add your salary.</div>');
+  $('#comingBox').hidden=!up.length;
+  $('#coming').innerHTML=up.map(u=>`<div class="item"><span><b>${esc(u.e.note||u.e.cat)}</b><small>${inr(u.e.amt)}, usually ${esc(fmtD(u.due))}</small></span><button class="btn" data-again="${esc(u.e.id)}">Add</button></div>`).join('');
+  const wn=new Map(works().map(w=>[w.id,w.name])),rec=[...rows.values()].filter(r=>['bill','pay','inc','exp'].includes(r.t)).sort((a,b)=>byDate(a,b)).slice(0,6);
+  $('#recent').innerHTML=rec.map(e=>e.t==='bill'||e.t==='pay'?entryRow(e,wn.get(e.work)||'Unassigned'):`<button class="row" data-e="${esc(e.id)}"><span class="rd">${esc(fmtD(e.date))}</span><span class="rm"><b>${esc(e.t==='inc'?(e.src||'Income'):(e.note||e.cat))}</b><small>${esc(e.t==='inc'?'Income':'Expense · '+(e.cat||'Other'))}</small></span><span class="ra ${e.t==='inc'?'pay':''}">${e.t==='inc'?'+':''}${inr(e.amt)}</span></button>`).join('')||'<p class="note">What you add will show here.</p>';
+}
+function renderLandRep(){
+  const l=landCalc().list.filter(x=>x.billed||x.paid).sort((a,b)=>b.billed-a.billed),mx=Math.max(1,...l.map(x=>Math.max(x.billed,x.paid)));
+  $('#landRep').innerHTML=l.length?l.map(x=>`<div class="cat"><span>${esc(x.w.name)}</span><em>${inr(x.paid)} paid of ${inr(x.billed)}</em><div class="bar"><s style="width:${x.billed/mx*100}%"></s><i style="width:${x.paid/mx*100}%"></i></div></div>`).join('')+'<p class="note">Dark bar: paid. Light bar: billed. All dates.</p>':'<p class="note">No land bills or payments yet.</p>';
+}
+
+/* ---------- Quick add ---------- */
+let scanFiles=null;
+function openQuick(){
+  if(!ready)return;cur={view:'quick'};
+  openSheet('Add',`<div class="quick"><label class="main">Scan a bill<small>Take a photo and the amounts fill in</small><input class="vh" type="file" data-scan accept="image/*" capture="environment"></label><label>Bill photo or PDF<input class="vh" type="file" data-scan accept="image/*,application/pdf" multiple></label><button data-add="bill">Type a bill</button><button data-add="pay">Land payment</button><button data-add="work">New work</button><button data-add="exp">Expense</button><button data-add="inc">Salary or income</button></div>`);
+}
+
 /* ---------- Budget ---------- */
 function monthData(m){
   const inc=all('inc').filter(r=>String(r.date).startsWith(m)),exp=all('exp').filter(r=>String(r.date).startsWith(m));
@@ -286,6 +388,7 @@ function renderBudget(){
   $('#leftBig').textContent=inr(d.si-d.se);
   $('#leftSub').textContent=d.si-d.se<0?'overspent this month':'left this month';
   const saved=d.si?Math.round((d.si-d.se)/d.si*100):0;
+  const db=ym===today().slice(0,7)?dayBudget():null;$('#perDay').textContent=db?` · about ${inr(db.per)} a day for ${db.days} day${db.days>1?'s':''}`:'';
   $('#budFigs').innerHTML=`<div><span>Income</span><b>${inr(d.si)}</b></div><div><span>Spent</span><b>${inr(d.se)}</b></div><div><span>Saved</span><b>${d.si?saved+'%':'–'}</b></div>`;
   const agg=new Map(cats().map(c=>[c.n,{n:c.n,lim:+c.lim||0,amt:0}]));
   for(const e of d.exp){const k=e.cat||'Other';if(!agg.has(k))agg.set(k,{n:k,lim:0,amt:0});agg.get(k).amt+=+e.amt||0}
@@ -308,23 +411,22 @@ function renderYear(){
   const ti=md.reduce((a,x)=>a+x.si,0),te=md.reduce((a,x)=>a+x.se,0),act=md.filter(x=>x.si||x.se).length;
   $('#yrTitle').textContent='Year '+y;
   $('#yrFigs').innerHTML=`<div><span>Income</span><b>${inr(ti)}</b></div><div><span>Spent</span><b>${inr(te)}</b>${act?`<small>about ${inr(te/act)} a month</small>`:''}</div><div><span>${ti-te<0?'Overspent':'Saved'}</span><b style="color:${ti-te<0?'var(--coralt)':'var(--g2)'}">${inr(Math.abs(ti-te))}</b>${ti?`<small>${Math.round((ti-te)/ti*100)}% of income</small>`:''}</div>`;
-  $('#trend').innerHTML=md.map(x=>`<button class="tr ${x.m===ym?'cur':''}" data-ym="${x.m}"><span>${esc(monShort(x.m))}</span><div class="bar"><s style="width:${x.si/tm*100}%"></s><i class="${x.se>x.si&&x.si?'over':''}" style="width:${x.se/tm*100}%"></i></div><em>${x.si||x.se?inr(x.se)+(x.si?' of '+inr(x.si):''):'–'}</em></button>`).join('')+`<p class="note">Dark bar: spent. Light bar behind it: income that month. Tap a month to open it.</p>`;
+  $('#trend').innerHTML=!act?`<p class="note">No income or expenses recorded in ${esc(y)} yet.</p>`:md.filter(x=>x.si||x.se).map(x=>`<button class="tr ${x.m===ym?'cur':''}" data-ym="${x.m}"><span>${esc(monShort(x.m))}</span><div class="bar"><s style="width:${x.si/tm*100}%"></s><i class="${x.se>x.si&&x.si?'over':''}" style="width:${x.se/tm*100}%"></i></div><em>${x.si||x.se?inr(x.se)+(x.si?' of '+inr(x.si):''):'–'}</em></button>`).join('')+`<p class="note">Dark bar: spent. Light bar behind it: income that month. Tap a month to open it.</p>`;
   const agg=new Map();for(const x of md)for(const e of x.exp){const k=e.cat||'Other';agg.set(k,(agg.get(k)||0)+(+e.amt||0))}
   const cs=[...agg].sort((a,b)=>b[1]-a[1]),cm=cs[0]?.[1]||1;
   $('#yrCats').innerHTML=cs.length?cs.map(([n,a])=>`<div class="cat"><span>${esc(n)}</span><em>${inr(a)} · ${Math.round(a/te*100)}%</em><div class="bar"><i style="width:${a/cm*100}%"></i></div></div>`).join(''):`<p class="note">No expenses recorded in ${esc(y)} yet.</p>`;
 }
 
 function render(){
-  renderLand();renderBudget();backupNudge();
-  if($('#sheet').open&&cur?.view==='work')openWork(cur.id);else if($('#sheet').open&&cur?.view==='file')openViewer(cur.fid,cur.back);
+  renderHome();renderLand();renderPeople();renderBudget();renderLandRep();backupNudge();
+  if($('#sheet').open&&cur?.view==='work')openWork(cur.id);else if($('#sheet').open&&cur?.view==='person')openPerson(cur.id);else if($('#sheet').open&&cur?.view==='file')openViewer(cur.fid,cur.back);
 }
 
 /* ---------- Routing ---------- */
 function route(){
-  const b=location.hash==='#budget';
-  $('#v-land').hidden=b;$('#v-budget').hidden=!b;
-  $('#t-land').classList.toggle('on',!b);$('#t-budget').classList.toggle('on',b);
-  $('#appTitle').textContent=b?'Monthly budget':'Land project';
+  const T={home:'Overview',land:'Land project',budget:'Monthly budget',reports:'Reports'},h=location.hash.slice(1),v=T[h]?h:'home';
+  for(const k in T){$('#v-'+k).hidden=k!==v;const a=$('#t-'+k);a.classList.toggle('on',k===v);k===v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')}
+  $('#appTitle').textContent=T[v];scrollTo(0,0);
 }
 addEventListener('hashchange',route);route();
 
@@ -334,7 +436,7 @@ const FORMS={
   bill:{title:'Bill',f:[['work','For which work','work',1],['date','Bill date','date',1],['amt','Bill amount (₹)','num',1],['paid','Amount paid (₹), optional','num'],['note','What the bill is for','text'],['files','Photo or PDF of the bill','file']]},
   pay:{title:'Payment',f:[['work','Paid for which work','work',1],['kind','Type','sel',0,['Advance','Payment against bill']],['date','Date paid','date',1],['amt','Amount paid (₹)','num',1],['mode','Paid by','sel',0,['Cash','UPI','Bank transfer','Cheque']],['note','Note','text'],['files','Receipt (optional)','file']]},
   inc:{title:'Income',f:[['src','Source','sel',0,['Salary','Bonus','Rent received','Interest','Other']],['date','Date received','date',1],['amt','Amount (₹)','num',1],['note','Note','text']]},
-  exp:{title:'Expense',f:[['amt','Amount (₹)','num',1],['cat','Category','cat',1],['note','What for','text'],['date','Date','date',1],['mode','Paid by','sel',0,['UPI','Cash','Card','Bank transfer']]]}
+  exp:{title:'Expense',f:[['amt','Amount (₹)','num',1],['cat','Category','cat',1],['note','What for','text'],['date','Date','date',1],['mode','Paid by','sel',0,['UPI','Cash','Card','Bank transfer']],['rep','Repeats','sel',0,['No','Every month']]]}
 };
 let cur=null,files=[],removed=[],uploading=0;
 function opts(list,v){return list.map(([val,lab])=>`<option value="${esc(val)}" ${val===v?'selected':''}>${esc(lab)}</option>`).join('')}
@@ -358,7 +460,8 @@ function openForm(kind,id,preset){
   cur={kind,id,then:preset?._then};files=(r?.files||[]).map(f=>({...f}));removed=[];uploading=0;
   openSheet((r?'Edit ':'Add ')+F.title.toLowerCase(),`<form id="frm" novalidate>${preset?._then?'<p class="note">Add the work first, then you can add its bills and payments.</p>':''}${F.f.map(f=>fieldHtml(f,v[f[0]])).join('')}<p class="err" id="ferr"></p><div class="sbtns">${r?'<button type="button" class="btn del" id="delBtn">Delete</button>':''}<button class="btn" id="saveBtn">Save</button></div></form>`);
   drawFiles();
-  if(!r)setTimeout(()=>$('#frm [required]')?.focus(),50);
+  if(kind==='bill'&&scanFiles){const l=scanFiles;scanFiles=null;addFiles(l)}
+  else if(!r)setTimeout(()=>$('#frm [required]')?.focus(),50);
 }
 function drawFiles(){
   const el=$('#fileList');if(!el)return;
@@ -431,11 +534,11 @@ async function submit(){
 function closeSheet(){$('#sheet').close()}
 $('#sheet').addEventListener('close',()=>{
   if(cur&&!cur.view&&!cur.saved){const keep=new Set((cur.id?rows.get(cur.id)?.files||[]:[]).map(f=>f.id));for(const f of files)if(!keep.has(f.id))delFile(f.id)}
-  cur=null;enDraft.clear();
+  cur=null;scanFiles=null;enDraft.clear();
 });
 $('#sb').addEventListener('submit',e=>{e.preventDefault();if(cur&&!cur.view)submit()});
 $('#sb').addEventListener('input',e=>{if(/^f-(work|date|amt)$/.test(e.target.id))resetAsk();if(e.target.id==='f-paid'){if(cur)cur.paidTouched=true;drawPaid()}});
-$('#sb').addEventListener('change',e=>{if(e.target.id==='f-work')drawPaid();if(e.target.id==='f-file'){addFiles([...e.target.files]);e.target.value=''}if(e.target.id==='restoreFile'&&e.target.files[0])pickRestore(e.target.files[0])});
+$('#sb').addEventListener('change',e=>{if(e.target.matches('[data-scan]')){if(e.target.files.length){scanFiles=[...e.target.files];openForm('bill')}return}if(e.target.id==='f-work')drawPaid();if(e.target.id==='f-file'){addFiles([...e.target.files]);e.target.value=''}if(e.target.id==='restoreFile'&&e.target.files[0])pickRestore(e.target.files[0])});
 
 /* ---------- Reading Kannada bills on the phone ---------- */
 let ocrW=null,ocrP=null,ocrBusy=null;const work=new Map();
@@ -647,10 +750,15 @@ function statementText(id){
   L.push('Total paid: '+inr(x.paid),'',x.bal<0?`*Advance held: ${inr(-x.bal)}*`:`*Balance to pay: ${inr(x.bal)}*`);
   return L.join('\n');
 }
-function openStatement(id){
+function personText(k){
+  const g=people().find(x=>x.k===k);if(!g)return '';
+  const t=g.list.filter(x=>x.n).map(x=>statementText(x.w.id));
+  return t.join('\n\n')+(t.length>1?`\n\n*Overall: ${g.bal<0?'advance held':'balance to pay'} ${inr(Math.abs(g.bal))}*`:'');
+}
+function openStatement(id,person){
   cur={view:'stmt',id};
-  openSheet('Share statement',`<label class="fl" for="stmt">Check it before you send. You can edit the text here.</label><textarea id="stmt" rows="16">${esc(statementText(id))}</textarea>
-  <div class="sbtns"><button type="button" class="btn ghostb" data-back="${esc(id)}">Back</button><button type="button" class="btn ghostb" id="stCopy">Copy</button><button type="button" class="btn" id="stShare">Share</button></div>`);
+  openSheet('Share statement',`<label class="fl" for="stmt">Check it before you send. You can edit the text here.</label><textarea id="stmt" rows="16">${esc(person?personText(id):statementText(id))}</textarea>
+  <div class="sbtns"><button type="button" class="btn ghostb" ${person?'data-person':'data-back'}="${esc(id)}">Back</button><button type="button" class="btn ghostb" id="stCopy">Copy</button><button type="button" class="btn" id="stShare">Share</button></div>`);
 }
 async function shareStatement(){
   const text=$('#stmt').value;
@@ -681,7 +789,7 @@ function openSettings(){
   <p class="err" id="keyMsg"></p><p class="meta" style="margin:0">The key and your records stay on this phone. Only the bill photo or PDF is sent to Google to be read and translated; on the free plan Google may use it to improve its service.</p></div>
   <div class="tl"><h4>Backup</h4><p class="meta">Your records and bill photos are saved only on this phone. Last backup: <b>${esc(ago(s.lastBackup))}</b>. Save a backup file regularly and keep it in Google Drive or send it to yourself on WhatsApp, so nothing is lost if the phone is lost or changed.</p>
   <div class="sbtns"><button type="button" class="btn" id="bkShare">Save backup</button><label class="btn ghostb" style="display:inline-flex;align-items:center;justify-content:center;cursor:pointer">Restore from backup<input type="file" id="restoreFile" accept=".json,application/json" hidden></label></div><p class="err" id="bkMsg"></p></div>
-  <p class="note" style="margin:0 0 8px">App version 7 (PDF bills, statements and search). If you don’t see a “Translate with Google Lens” button on bills, close the app fully and open it again with internet.</p><form id="sfrm"><label class="fl" for="s-name">Land project name</label><input id="s-name" value="${esc(s.name||'Mangalore land')}">
+  <p class="note" style="margin:0 0 8px">App version 8 (new home screen, contractors and reports). If you don’t see a “Translate with Google Lens” button on bills, close the app fully and open it again with internet.</p><form id="sfrm"><label class="fl" for="s-name">Land project name</label><input id="s-name" value="${esc(s.name||'Mangalore land')}">
   <label class="fl" for="s-sal">Usual monthly salary (₹)</label><input id="s-sal" type="number" inputmode="decimal" min="0" value="${esc(s.salary??'')}"><p class="note">Filled in for you when you add salary.</p>
   <label class="fl">Expense categories and monthly limits (₹, optional)</label><div id="crows">${cats().map((c,i)=>catRow(c,i)).join('')}</div>
   <button type="button" class="filebtn" id="addCat">Add category</button><p class="err" id="ferr"></p><div class="sbtns"><button class="btn">Save settings</button></div></form>`);
@@ -752,6 +860,11 @@ document.addEventListener('click',e=>{
   const t=e.target.closest('button,[data-close]');if(!t)return;
   if(t.matches('[data-close]'))return closeSheet();
   if(t.dataset.add)return openForm(t.dataset.add,null,t.dataset.pw?{work:t.dataset.pw}:null);
+  if(t.id==='plus')return openQuick();
+  if(t.dataset.seg){for(const b of document.querySelectorAll('#seg button')){const on=b===t;b.setAttribute('aria-pressed',on);$('#s-'+b.dataset.seg).hidden=!on}return}
+  if(t.dataset.person!=null)return openPerson(t.dataset.person);
+  if(t.dataset.pstmt!=null)return openStatement(t.dataset.pstmt,true);
+  if(t.dataset.again){const u=upcoming().find(x=>x.e.id===t.dataset.again);if(u)openForm('exp',null,{amt:u.e.amt,cat:u.e.cat,note:u.e.note,mode:u.e.mode,rep:u.e.rep,date:u.due>today()?today():u.due});return}
   if(t.dataset.w)return openWork(t.dataset.w);
   if(t.dataset.ew)return openForm('work',t.dataset.ew);
   if(t.dataset.e){const r=rows.get(t.dataset.e);if(r)openForm(r.t,r.id);return}
@@ -780,7 +893,7 @@ document.addEventListener('click',e=>{
   if(t.id==='nextM'){ym=addM(ym,1);return renderBudget()}
   if(t.id==='prevY'){ym=addM(ym,-12);return renderBudget()}
   if(t.id==='nextY'){ym=addM(ym,12);return renderBudget()}
-  if(t.dataset.ym){ym=t.dataset.ym;renderBudget();return scrollTo({top:0,behavior:'smooth'})}
+  if(t.dataset.ym){ym=t.dataset.ym;renderBudget();location.hash='#budget';return}
   if(t.id==='setBtn'||t.id==='nudge')return openSettings();
   if(t.id==='bkShare')return doBackup();
   if(t.id==='doRestore')return doRestore();

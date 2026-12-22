@@ -2,8 +2,10 @@
 
 A phone app (installable web app) for:
 
+- **Home**: what you owe, what is left to spend, and anything needing attention. The + button scans a bill or adds any entry.
 - **Land project**: works, bills (with photos/PDFs), advances and payments. The bill amount and the optional amount paid are filled in from the bill photo when they can be read; shows billed, paid, balance left to pay and advance held.
-- **Monthly budget**: salary/income and expenses by category, monthly limits, yearly summary.
+- **Monthly budget**: salary/income and expenses by category, monthly limits, daily allowance and monthly repeating expenses.
+- **Reports**: land spending by work, and a yearly budget summary.
 
 ## Privacy and storage
 All records and bill files are stored **only on the phone** (browser IndexedDB). The one exception: if automatic translation is turned on, each bill photo or PDF is sent to Google Gemini to be read.

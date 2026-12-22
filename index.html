@@ -165,6 +165,7 @@ dialog.sheet::backdrop{background:#0008}
     <h2>Works</h2>
     <div id="works" class="grid"></div>
     <div class="h2row"><h2>All bills and payments</h2><button class="link" id="copyLand">Copy as CSV</button></div>
+    <input id="lq" type="search" placeholder="Search bills and payments" aria-label="Search bills and payments">
     <div id="act"></div>
   </div></div>
 </section>
@@ -265,9 +266,13 @@ function renderLand(){
   $('#landFigs').innerHTML=`<div><span>Total billed</span><b>${inr(c.billed)}</b></div><div><span>Total paid</span><b>${inr(c.paid)}</b></div><div><span>Advance held</span><b>${inr(c.adv)}</b></div>`;
   $('#works').innerHTML=c.list.length?c.list.map(x=>`<button class="work" data-w="${esc(x.w.id)}"><div class="wh"><b>${esc(x.w.name)}</b><span class="chip ${x.w.status==='Completed'?'done':''}">${esc(x.w.status||'Ongoing')}</span></div>${x.w.who?`<div class="who">${esc(x.w.who)}</div>`:''}${barHtml(x)}${nums(x)}${+x.w.est?`<div class="note">Estimate ${inr(x.w.est)}${x.w.est>x.paid?' · '+inr(x.w.est-x.paid)+' still to pay on estimate':''}</div>`:''}</button>`).join('')
     :`<div class="empty"><b>No works yet</b>Add each job on the land, like a compound wall, borewell or fencing. Then add its bills and the advances you pay.<div class="acts"><button class="btn" data-add="work">Add your first work</button></div></div>`;
-  const ents=[...all('bill'),...all('pay')].sort(byDate),wn=new Map(works().map(w=>[w.id,w.name]));
-  const shown=showAll?ents:ents.slice(0,25);
-  $('#act').innerHTML=ents.length?shown.map(e=>entryRow(e,wn.get(e.work)||'Unassigned')).join('')+(ents.length>shown.length?`<button class="link" id="more">Show all ${ents.length}</button>`:''):`<p class="note">Bills and payments you add will be listed here, newest first.</p>`;
+  const every=[...all('bill'),...all('pay')].sort(byDate),wm=new Map(works().map(w=>[w.id,w])),wn=new Map([...wm].map(([k,w])=>[k,w.name]));
+  const q=$('#lq').value.trim().toLowerCase(),words=q.split(/\s+/).filter(Boolean);$('#lq').hidden=!every.length;
+  const hay=e=>[wn.get(e.work)||'Unassigned',wm.get(e.work)?.who,e.t==='bill'?'bill':e.kind,e.note,e.mode,e.amt,inr(e.amt),e.paid,e.paid?inr(e.paid):'',e.date,fmtY(e.date),...(e.files||[]).flatMap(f=>[f.ai?.vendor,f.en,f.ocr?.conf>=80?f.ocr.text:''])].join(' ').toLowerCase();
+  const ents=words.length?every.filter(e=>{const h=hay(e);return words.every(w=>h.includes(w))}):every;
+  const shown=showAll||q?ents:ents.slice(0,25);
+  const sum=k=>ents.reduce((a,e)=>a+(k==='b'?(e.t==='bill'?+e.amt||0:0):(e.t==='bill'?+e.paid||0:+e.amt||0)),0);
+  $('#act').innerHTML=(q&&ents.length?`<p class="note">${ents.length} found: ${inr(sum('b'))} billed, ${inr(sum('p'))} paid</p>`:'')+(ents.length?shown.map(e=>entryRow(e,wn.get(e.work)||'Unassigned')).join('')+(ents.length>shown.length?`<button class="link" id="more">Show all ${ents.length}</button>`:''):`<p class="note">${q?'No bills or payments match your search.':'Bills and payments you add will be listed here, newest first.'}</p>`);
 }
 
 /* ---------- Budget ---------- */
@@ -359,7 +364,7 @@ function drawFiles(){
   const el=$('#fileList');if(!el)return;
   el.innerHTML=files.map((f,i)=>`<div class="fthumb">${/^image\//.test(f.type)?`<img src="${esc(furl(f.id))}" alt="">`:'PDF'}<button type="button" class="x" data-rf="${i}" aria-label="Remove file">✕</button></div>`).join('')+(uploading?`<div class="fthumb">Adding…</div>`:'');
   const tb=$('#trList');if(tb)tb.innerHTML=files.map(f=>readHtml(f,true)).join('');
-  drawPaid();
+  drawPaid();if(cur?.ask==='reading'&&!files.some(reading))resetAsk();
 }
 /* Amount paid: filled from the bill, but always the user's choice. */
 const readPaid=f=>num(f.ai?f.ai.paid:f.ocr?.paid);
@@ -386,24 +391,34 @@ async function shrink(f){
     const c=document.createElement('canvas');c.width=Math.round(b.width*s);c.height=Math.round(b.height*s);c.getContext('2d').drawImage(b,0,0,c.width,c.height);
     return await new Promise(r=>c.toBlob(x=>r(x||f),'image/jpeg',.85));}catch{return f}
 }
+const isPdf=f=>f.type==='application/pdf';
 async function addFiles(list){
   for(const f of list){
     uploading++;drawFiles();
-    try{const blob=await shrink(f);const fo=await putFile(blob);fo.name=f.name;files.push(fo);if(/^image\//.test(blob.type)&&cur&&(cur.kind==='bill'||cur.kind==='pay')){if(getKey())aiRead(fo,cur);else readBill(fo,cur)}}
+    try{const blob=await shrink(f);const fo=await putFile(blob);fo.name=f.name;files.push(fo);const img=/^image\//.test(blob.type);if((img||isPdf(fo))&&cur&&(cur.kind==='bill'||cur.kind==='pay')){if(getKey())aiRead(fo,cur);else if(img)readBill(fo,cur)}}
     catch(e){$('#ferr').textContent='Couldn’t add that file. Your phone may be out of space.'}
     uploading--;drawFiles();
   }
 }
+// True while a bill is still being read and an amount it could fill in is empty.
+const reading=f=>aiWork.get(f.id)==='busy'||(work.has(f.id)&&work.get(f.id)!=='err');
+const waitingFor=()=>(cur.kind==='bill'||cur.kind==='pay')&&files.some(reading)&&(!$('#f-amt').value||(cur.kind==='bill'&&!cur.id&&!cur.paidTouched&&!$('#f-paid').value));
+function resetAsk(){if(!cur||cur.view||cur.saved)return;const b=$('#saveBtn');if(b&&!b.disabled&&b.textContent==='Save anyway'){b.textContent='Save';$('#ferr').textContent='';cur.ask=null;cur.dupOk=null}}
 async function submit(){
   const {kind,id}=cur,F=FORMS[kind],r=id?rows.get(id):null,d={...(r||{})};delete d.id;d.t=kind;
   const err=m=>{$('#ferr').textContent=m};
   if(uploading)return err('Wait for the file to finish adding.');
+  if(cur.ask!=='reading'&&waitingFor()){cur.ask='reading';$('#saveBtn').textContent='Save anyway';return err('Still reading the bill, so the amounts may not be filled in yet. Wait a moment, or tap Save anyway.')}
   for(const [k,label,type,req] of F.f){
     if(type==='file'){d.files=files.map(f=>({...f}));continue}
     const el=$('#f-'+k);if(!el)continue;let v=el.value.trim();
     if(type==='num'){v=v===''?null:+v;if(req&&!(v>0))return err('Enter the amount.');if(v!=null&&!(v>=0))return err('Enter a valid amount.')}
     else if(req&&!v)return err(label.replace(/,.*$/,'')+' is needed.');
     d[k]=v;
+  }
+  if(kind==='bill'){
+    const key=[d.work,d.date,d.amt].join('|'),same=all('bill').find(b=>b.id!==id&&b.work===d.work&&b.date===d.date&&+b.amt===d.amt);
+    if(same&&cur.dupOk!==key){cur.dupOk=key;$('#saveBtn').textContent='Save anyway';return err(`This may be a bill you already added: ${inr(same.amt)} on ${fmtY(same.date)}${same.note?', '+same.note:''}. To add it again, tap Save anyway.`)}
   }
   d.upd=Date.now();if(!r)d.created=Date.now();
   const nid=id||uid(),btn=$('#saveBtn');btn.disabled=true;btn.textContent='Saving…';
@@ -419,7 +434,7 @@ $('#sheet').addEventListener('close',()=>{
   cur=null;enDraft.clear();
 });
 $('#sb').addEventListener('submit',e=>{e.preventDefault();if(cur&&!cur.view)submit()});
-$('#sb').addEventListener('input',e=>{if(e.target.id==='f-paid'){if(cur)cur.paidTouched=true;drawPaid()}});
+$('#sb').addEventListener('input',e=>{if(/^f-(work|date|amt)$/.test(e.target.id))resetAsk();if(e.target.id==='f-paid'){if(cur)cur.paidTouched=true;drawPaid()}});
 $('#sb').addEventListener('change',e=>{if(e.target.id==='f-work')drawPaid();if(e.target.id==='f-file'){addFiles([...e.target.files]);e.target.value=''}if(e.target.id==='restoreFile'&&e.target.files[0])pickRestore(e.target.files[0])});
 
 /* ---------- Reading Kannada bills on the phone ---------- */
@@ -488,7 +503,9 @@ function readBill(f,ctx){
   });
 }
 function readHtml(f,inForm){
-  if(!/^image\//.test(f.type))return inForm?'<p class="note">If a PDF bill is not in English, also attach a photo or screenshot of it to translate it.</p>':'';
+  const pdf=isPdf(f);
+  if(!pdf&&!/^image\//.test(f.type))return '';
+  if(pdf&&!getKey()&&!f.en&&!f.ai)return inForm?'<p class="note">To have PDF bills read for you, turn on automatic translation in <button type="button" class="link" id="goSet" style="min-height:0;padding:0">Settings</button>. Or attach a photo of the bill.</p>':'';
   const id=esc(f.id),w=work.get(f.id),o=f.ocr,en=enDraft.has(f.id)?enDraft.get(f.id):(f.en||'');
   let phone='';
   if(w&&w!=='err')phone=`<p class="meta" style="margin:0"><span class="spin"></span><span id="rd-${id}">${esc(w)}</span></p>`;
@@ -516,12 +533,12 @@ function readHtml(f,inForm){
   <label class="fl" for="en-${id}" style="margin-top:4px">English text of this bill</label>
   <textarea id="en-${id}" data-en="${id}" rows="5" placeholder="${key?'The English translation appears here':'Paste the English from Google Lens here, or type it'}">${esc(en)}</textarea>
   ${inForm?'<p class="meta" style="margin:4px 0 0">Saved with the bill when you tap Save.</p>':`<div class="sbtns"><button type="button" class="btn" data-saveen="${id}">Save English</button></div><p class="meta" id="es-${id}" style="margin:4px 0 0"></p>`}
-  <div style="border-top:1px solid var(--line);margin-top:12px;padding-top:4px">${lensBtn}${key?'':phone}</div></div>`;
+  <div style="border-top:1px solid var(--line);margin-top:12px;padding-top:4px">${pdf?'':lensBtn}${key||pdf?'':phone}</div></div>`;
 }
 const enDraft=new Map(),aiWork=new Map();
 const getKey=()=>{try{return localStorage.getItem('gemKey')||''}catch{return ''}};
 const setKey=k=>{try{k?localStorage.setItem('gemKey',k):localStorage.removeItem('gemKey')}catch{}};
-const AI_PROMPT=`This photo is a bill, invoice, estimate or receipt for agricultural, plantation or construction work on land near Mangalore, Karnataka, India. It is often HANDWRITTEN in a notebook, in Kannada (sometimes Tulu words or English mixed in). Read it very carefully, including crossed-out parts (ignore those), and translate it into simple English.
+const AI_PROMPT=`This photo or PDF (it may have several pages; read them all) is a bill, invoice, estimate or receipt for agricultural, plantation or construction work on land near Mangalore, Karnataka, India. It is often HANDWRITTEN in a notebook, in Kannada (sometimes Tulu words or English mixed in). Read it very carefully, including crossed-out parts (ignore those), and translate it into simple English.
 Common words: ಗಂಟೆ hours, ದಿನ day, ದಿನಕ್ಕೆ per day, ಹೆಂಗಸು woman/women workers, ಗಂಡಸು man/men workers, ಕೂಲಿ wages, ತೋಟ ಕೆಲಸ plantation/garden work, ಗೊಬ್ಬರ manure, ಬುಟ್ಟಿ basket, ಊಟ-ತಿಂಡಿ meals and snacks, ಗಿಡ plants, ಬಾಳೆ banana, ಅಡಿಕೆ arecanut, ತೆಂಗು coconut, ಮರಳು sand, ಜಲ್ಲಿ gravel, ಕಲ್ಲು stone, ಸಿಮೆಂಟ್ cement, ಮುಂಗಡ advance, ಬಾಕಿ balance, ಒಟ್ಟು total, less = deduction.
 Re-add every subtotal and the total yourself and report any arithmetic that does not match what is written.
 If all the wording on the bill is already in English (numbers and names don't matter), set "already_english" to true, do not copy out its lines (leave every "lines" empty), and still fill in everything else. If any item is in Kannada or another language, set it to false and translate the whole bill.
@@ -560,6 +577,7 @@ function aiRead(f,ctx){
   aiQueue.p=aiQueue.p.then(async()=>{
     try{
       const blob=await fetch(furl(f.id)).then(r=>r.blob());
+      if(blob.size>14e6)throw {status:0,reason:'BIG'};
       const force=forceTl.has(f.id),a=await gemini(blob,key,force),eng=!force&&a.already_english===true;
       const ai={date:a.date??null,vendor:a.vendor??null,total:num(a.total),balance:num(a.balance),paid:num(a.paid),eng,checks:eng?(a.checks||[]).filter(Boolean).map(String).slice(0,10):[],at:Date.now()};
       f.ai=ai;f.en=eng?'':aiText(a);enDraft.delete(f.id);aiWork.delete(f.id);
@@ -571,7 +589,7 @@ function aiRead(f,ctx){
       const eid=ctx?.savedId||ctx?.id;
       if(eid&&(!cur||cur!==ctx||ctx.saved)){const r=rows.get(eid);if(r&&(r.files||[]).some(x=>x.id===f.id)){const d={...r};delete d.id;d.files=r.files.map(x=>x.id===f.id?{...x,ai:f.ai,en:f.en}:x);await save(eid,d)}}
     }catch(e){
-      aiWork.set(f.id,!navigator.onLine?'No internet right now. Connect and tap Try again.':e?.reason==='API_KEY_INVALID'||e?.status===403?'The translation key isn’t working. Check it in Settings.':e?.status===429?'The free daily limit is used up. Try again later or tomorrow.':e?.reason==='PARSE'?'The translation came back incomplete. Tap Try again.':'Couldn’t translate this bill right now. Tap Try again.');
+      aiWork.set(f.id,!navigator.onLine?'No internet right now. Connect and tap Try again.':e?.reason==='API_KEY_INVALID'||e?.status===403?'The translation key isn’t working. Check it in Settings.':e?.status===429?'The free daily limit is used up. Try again later or tomorrow.':e?.reason==='BIG'?'This file is too big to read. Attach a photo of the bill instead.':e?.reason==='PARSE'?'The translation came back incomplete. Tap Try again.':'Couldn’t translate this bill right now. Tap Try again.');
     }
     refreshRead();
   });
@@ -614,8 +632,30 @@ function openWork(id){
   cur={view:'work',id};
   openSheet(x.w.name,`${x.w.who?`<p class="note" style="margin-top:0">${esc(x.w.who)}${x.w.note?' · '+esc(x.w.note):''}</p>`:''}<div class="dfig"><div><span>Billed</span><b>${inr(x.billed)}</b></div><div><span>Paid</span><b>${inr(x.paid)}</b></div><div><span>${x.bal<0?'Advance held':'Balance to pay'}</span><b style="color:${x.bal>0?'var(--coralt)':'var(--g2)'}">${inr(Math.abs(x.bal))}</b></div></div>${+x.w.est?`<p class="note">Estimate ${inr(x.w.est)}</p>`:''}
   <div class="sbtns" style="margin:0 0 8px"><button class="btn" data-add="bill" data-pw="${esc(id)}">Add bill</button><button class="btn" data-add="pay" data-pw="${esc(id)}">Add payment</button></div>
+  ${ents.length?`<button type="button" class="filebtn" data-stmt="${esc(id)}" style="margin:0 0 8px">Share statement</button>`:''}
   ${ents.map(e=>entryRow(e)+((e.files||[]).length?`<div class="files" style="margin:-4px 0 8px 76px">${e.files.map(f=>`<button class="fthumb" data-view="${esc(f.id)}" aria-label="Open file">${/^image\//.test(f.type)?`<img src="${esc(furl(f.id))}" alt="">`:'PDF'}</button>`).join('')}</div>`:'')).join('')||'<p class="note">No bills or payments for this work yet.</p>'}
   <div class="sbtns"><button class="btn del" data-ew="${esc(id)}" style="flex:1;border-color:var(--line);color:var(--ink)">Edit work details</button></div>`);
+}
+function statementText(id){
+  const x=landCalc().list.find(v=>v.w.id===id);if(!x)return '';
+  const old=t=>all(t).filter(e=>e.work===id).sort(byDate).reverse(),bills=old('bill');
+  const pays=[...old('pay').map(e=>({date:e.date,amt:+e.amt||0,what:[e.kind==='Advance'?'Advance':'Payment',e.mode].filter(Boolean).join(', ')})),...bills.filter(e=>+e.paid).map(e=>({date:e.date,amt:+e.paid,what:'Paid on bill'}))].sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+  const L=[`*${x.w.name}*`];if(x.w.who)L.push(x.w.who);L.push('Statement as on '+fmtY(today()),'','*Bills*');
+  for(const e of bills)L.push(`${fmtY(e.date)}: ${e.note?e.note+' ':''}${inr(e.amt)}`);if(!bills.length)L.push('None');
+  L.push('Total billed: '+inr(x.billed),'','*Payments*');
+  for(const e of pays)L.push(`${fmtY(e.date)}: ${e.what} ${inr(e.amt)}`);if(!pays.length)L.push('None');
+  L.push('Total paid: '+inr(x.paid),'',x.bal<0?`*Advance held: ${inr(-x.bal)}*`:`*Balance to pay: ${inr(x.bal)}*`);
+  return L.join('\n');
+}
+function openStatement(id){
+  cur={view:'stmt',id};
+  openSheet('Share statement',`<label class="fl" for="stmt">Check it before you send. You can edit the text here.</label><textarea id="stmt" rows="16">${esc(statementText(id))}</textarea>
+  <div class="sbtns"><button type="button" class="btn ghostb" data-back="${esc(id)}">Back</button><button type="button" class="btn ghostb" id="stCopy">Copy</button><button type="button" class="btn" id="stShare">Share</button></div>`);
+}
+async function shareStatement(){
+  const text=$('#stmt').value;
+  if(navigator.share){try{await navigator.share({text});return}catch(e){if(e?.name==='AbortError')return}}
+  window.open('https://wa.me/?text='+encodeURIComponent(text),'_blank','noopener');
 }
 function fileOwner(fid){const e=[...rows.values()].find(r=>(r.files||[]).some(x=>x.id===fid));return {e,f:e?.files.find(x=>x.id===fid)}}
 function openViewer(fid,back){
@@ -634,14 +674,14 @@ function openSettings(){
   const s=settings();cur={view:'set'};
   const k=getKey();
   openSheet('Settings and backup',`<div class="tl" style="margin-top:0"><h4>Automatic bill translation</h4>
-  ${k?`<p class="meta">On. Every bill photo you attach is read by Google Gemini (needs internet) and translated if it is not already in English.</p><div class="sbtns"><button type="button" class="btn ghostb" id="keyDel">Turn off</button></div>`
+  ${k?`<p class="meta">On. Every bill photo or PDF you attach is read by Google Gemini (needs internet) and translated if it is not already in English.</p><div class="sbtns"><button type="button" class="btn ghostb" id="keyDel">Turn off</button></div>`
   :`<p class="meta">Reads handwritten Kannada bills and translates them to English by itself. It uses Google’s free Gemini service, so you need a free key from your Google account (one time):</p>
   <p class="meta" style="margin:0 0 6px">1. Open <a class="link" style="min-height:0;padding:0" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> and sign in with Google.<br>2. Tap <b>Create API key</b>, then copy the key.<br>3. Paste it here and tap Turn on.</p>
   <input id="keyIn" type="password" autocomplete="off" placeholder="Paste your key here" aria-label="Gemini key"><div class="sbtns"><button type="button" class="btn" id="keySave">Turn on</button></div>`}
-  <p class="err" id="keyMsg"></p><p class="meta" style="margin:0">The key and your records stay on this phone. Only the bill photo is sent to Google to be read and translated; on the free plan Google may use it to improve its service.</p></div>
+  <p class="err" id="keyMsg"></p><p class="meta" style="margin:0">The key and your records stay on this phone. Only the bill photo or PDF is sent to Google to be read and translated; on the free plan Google may use it to improve its service.</p></div>
   <div class="tl"><h4>Backup</h4><p class="meta">Your records and bill photos are saved only on this phone. Last backup: <b>${esc(ago(s.lastBackup))}</b>. Save a backup file regularly and keep it in Google Drive or send it to yourself on WhatsApp, so nothing is lost if the phone is lost or changed.</p>
   <div class="sbtns"><button type="button" class="btn" id="bkShare">Save backup</button><label class="btn ghostb" style="display:inline-flex;align-items:center;justify-content:center;cursor:pointer">Restore from backup<input type="file" id="restoreFile" accept=".json,application/json" hidden></label></div><p class="err" id="bkMsg"></p></div>
-  <p class="note" style="margin:0 0 8px">App version 6 (amount paid is read from the bill). If you don’t see a “Translate with Google Lens” button on bills, close the app fully and open it again with internet.</p><form id="sfrm"><label class="fl" for="s-name">Land project name</label><input id="s-name" value="${esc(s.name||'Mangalore land')}">
+  <p class="note" style="margin:0 0 8px">App version 7 (PDF bills, statements and search). If you don’t see a “Translate with Google Lens” button on bills, close the app fully and open it again with internet.</p><form id="sfrm"><label class="fl" for="s-name">Land project name</label><input id="s-name" value="${esc(s.name||'Mangalore land')}">
   <label class="fl" for="s-sal">Usual monthly salary (₹)</label><input id="s-sal" type="number" inputmode="decimal" min="0" value="${esc(s.salary??'')}"><p class="note">Filled in for you when you add salary.</p>
   <label class="fl">Expense categories and monthly limits (₹, optional)</label><div id="crows">${cats().map((c,i)=>catRow(c,i)).join('')}</div>
   <button type="button" class="filebtn" id="addCat">Add category</button><p class="err" id="ferr"></p><div class="sbtns"><button class="btn">Save settings</button></div></form>`);
@@ -701,7 +741,7 @@ function backupNudge(){
 
 /* ---------- CSV ---------- */
 const csv=a=>a.map(r=>r.map(v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(',')).join('\n');
-function landRows(){const wn=new Map(works().map(w=>[w.id,w.name]));return [...all('bill'),...all('pay')].sort(byDate).map(e=>({Date:e.date,Work:wn.get(e.work)||'',Type:e.t==='bill'?'Bill':e.kind,Amount:e.amt,'Paid by':e.mode||'',Note:e.note||'',Files:(e.files||[]).length}))}
+function landRows(){const wn=new Map(works().map(w=>[w.id,w.name]));return [...all('bill'),...all('pay')].sort(byDate).map(e=>({Date:e.date,Work:wn.get(e.work)||'',Type:e.t==='bill'?'Bill':e.kind,Billed:e.t==='bill'?e.amt:'',Paid:e.t==='bill'?(e.paid||''):e.amt,'Paid by':e.mode||'',Note:e.note||'',Files:(e.files||[]).length}))}
 function budRows(){const d=monthData(ym);return [...d.inc,...d.exp].sort(byDate).map(r=>({Date:r.date,Type:r.t==='inc'?'Income':'Expense',Category:r.t==='inc'?r.src:r.cat,Amount:r.amt,'Paid by':r.mode||'',Note:r.note||''}))}
 async function copy(rs,btn){const t=rs.length?csv([Object.keys(rs[0]),...rs.map(Object.values)]):'';try{await navigator.clipboard.writeText(t);btn.textContent='Copied'}catch{btn.textContent='Copy not allowed'}setTimeout(()=>btn.textContent='Copy as CSV',2000)}
 $('#copyLand').addEventListener('click',e=>copy(landRows(),e.target));
@@ -716,6 +756,9 @@ document.addEventListener('click',e=>{
   if(t.dataset.ew)return openForm('work',t.dataset.ew);
   if(t.dataset.e){const r=rows.get(t.dataset.e);if(r)openForm(r.t,r.id);return}
   if(t.dataset.view)return openViewer(t.dataset.view);
+  if(t.dataset.stmt)return openStatement(t.dataset.stmt);
+  if(t.id==='stShare')return shareStatement();
+  if(t.id==='stCopy'){navigator.clipboard?.writeText($('#stmt').value).then(()=>{t.textContent='Copied'},()=>{t.textContent='Copy not allowed'});return}
   if(t.dataset.back)return openWork(t.dataset.back);
   if(t.dataset.read){const id=t.dataset.read;if(cur&&!cur.view){const f=files.find(x=>x.id===id);if(f)readBill(f,cur)}else{const {e:o,f}=fileOwner(id);if(f)readBill({...f},{id:o.id,saved:true})}return}
   if(t.dataset.lens)return lens(t.dataset.lens);
@@ -742,7 +785,7 @@ document.addEventListener('click',e=>{
   if(t.id==='bkShare')return doBackup();
   if(t.id==='doRestore')return doRestore();
 });
-$('#q').addEventListener('input',renderBudget);
+$('#q').addEventListener('input',renderBudget);$('#lq').addEventListener('input',renderLand);
 
 /* ---------- Start ---------- */
 render();

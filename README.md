@@ -6,7 +6,7 @@ A phone app (installable web app) for:
 - **Monthly budget**: salary/income and expenses by category, monthly limits, yearly summary.
 
 ## Privacy and storage
-All records and bill photos are stored **only on the phone** (browser IndexedDB). Nothing is sent to a server.
+All records and bill files are stored **only on the phone** (browser IndexedDB). The one exception: if automatic translation is turned on, each bill photo or PDF is sent to Google Gemini to be read.
 Use **Settings → Save backup** regularly and keep the backup file safe (Google Drive, WhatsApp to yourself). **Restore from backup** brings everything back on a new phone.
 
 ## Reading Kannada bills

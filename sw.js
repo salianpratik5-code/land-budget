@@ -1,5 +1,5 @@
 // Keeps the app working offline. Bump VERSION when the app files change.
-const VERSION='v10';
+const VERSION='v11';
 const SHELL=['./','index.html','manifest.webmanifest','icons/icon-192.png?v=10','icons/icon-512.png?v=10','icons/apple-touch-icon.png?v=10'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open('shell-'+VERSION).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('shell-')&&k!=='shell-'+VERSION).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});

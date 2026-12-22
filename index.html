@@ -7,6 +7,15 @@
 <meta name="description" content="Track land work bills, advances and payments, and your monthly budget. Works offline; data stays on your phone.">
 <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<script>
+/* Chosen look, applied before the page is drawn */
+function applyTheme(){
+  let t='';try{t=localStorage.getItem('theme')||''}catch{}
+  const h=document.documentElement;t?h.dataset.theme=t:delete h.dataset.theme;
+  for(const m of document.querySelectorAll('meta[name=theme-color]'))m.content=(t||(m.media.includes('dark')?'dark':'light'))==='dark'?'#000000':'#f2f2f7';
+}
+applyTheme();
+</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png?v=10">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=10">
@@ -858,7 +867,9 @@ function openSettings(){
   if(!ready)return;
   const s=settings();cur={view:'set'};
   const k=getKey();
-  openSheet('Settings and backup',`<div class="tl" style="margin-top:0"><h4>Automatic bill translation</h4>
+  let th='';try{th=localStorage.getItem('theme')||''}catch{}
+  openSheet('Settings and backup',`<div class="tl" style="margin-top:0"><h4>Appearance</h4><div class="seg" role="group" aria-label="Appearance" style="margin:10px 0 8px">${[['','Automatic'],['light','Light'],['dark','Dark']].map(([v,l])=>`<button type="button" data-look="${v}" aria-pressed="${v===th}">${l}</button>`).join('')}</div><p class="meta" style="margin:0">Automatic matches your phone’s setting.</p></div>
+  <div class="tl"><h4>Automatic bill translation</h4>
   ${k?`<p class="meta">On. Every bill photo or PDF you attach is read by Google Gemini (needs internet) and translated if it is not already in English.</p><div class="sbtns"><button type="button" class="btn ghostb" id="keyDel">Turn off</button></div>`
   :`<p class="meta">Reads handwritten Kannada bills and translates them to English by itself. It uses Google’s free Gemini service, so you need a free key from your Google account (one time):</p>
   <p class="meta" style="margin:0 0 6px">1. Open <a class="link" style="min-height:0;padding:0" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> and sign in with Google.<br>2. Tap <b>Create API key</b>, then copy the key.<br>3. Paste it here and tap Turn on.</p>
@@ -866,7 +877,7 @@ function openSettings(){
   <p class="err" id="keyMsg"></p><p class="meta" style="margin:0">The key and your records stay on this phone. Only the bill photo or PDF is sent to Google to be read and translated; on the free plan Google may use it to improve its service.</p></div>
   <div class="tl"><h4>Backup</h4><p class="meta">Your records and bill photos are saved only on this phone. Last backup: <b>${esc(ago(s.lastBackup))}</b>. Save a backup file regularly and keep it in Google Drive or send it to yourself on WhatsApp, so nothing is lost if the phone is lost or changed.</p>
   <div class="sbtns"><button type="button" class="btn" id="bkShare">Save backup</button><label class="btn ghostb" style="display:inline-flex;align-items:center;justify-content:center;cursor:pointer">Restore<input type="file" id="restoreFile" accept=".json,application/json" hidden></label></div><p class="err" id="bkMsg"></p></div>
-  <p class="note" style="margin:0 0 8px">App version 10 (view bills full screen, new icon). If you don’t see a “Translate with Google Lens” button on bills, close the app fully and open it again with internet.</p><form id="sfrm"><label class="fl" for="s-name">Land project name</label><input id="s-name" value="${esc(s.name||'Mangalore land')}">
+  <p class="note" style="margin:0 0 8px">App version 11 (light and dark choice). If you don’t see a “Translate with Google Lens” button on bills, close the app fully and open it again with internet.</p><form id="sfrm"><label class="fl" for="s-name">Land project name</label><input id="s-name" value="${esc(s.name||'Mangalore land')}">
   <label class="fl" for="s-sal">Usual monthly salary (₹)</label><input id="s-sal" type="number" inputmode="decimal" min="0" value="${esc(s.salary??'')}"><p class="note">Filled in for you when you add salary.</p>
   <label class="fl">Expense categories and monthly limits (₹, optional)</label><div id="crows">${cats().map((c,i)=>catRow(c,i)).join('')}</div>
   <button type="button" class="filebtn" id="addCat">Add category</button><p class="err" id="ferr"></p><div class="sbtns"><button class="btn">Save settings</button></div></form>`);
@@ -937,6 +948,7 @@ document.addEventListener('click',e=>{
   const t=e.target.closest('button,[data-close]');if(!t)return;
   if(t.matches('[data-close]'))return closeSheet();
   if(t.dataset.add)return openForm(t.dataset.add,null,t.dataset.pw?{work:t.dataset.pw}:null);
+  if(t.dataset.look!=null){try{t.dataset.look?localStorage.setItem('theme',t.dataset.look):localStorage.removeItem('theme')}catch{}applyTheme();for(const b of t.parentElement.children)b.setAttribute('aria-pressed',b===t);return}
   if(t.id==='plus')return openQuick();
   if(t.dataset.seg){for(const b of document.querySelectorAll('#seg button')){const on=b===t;b.setAttribute('aria-pressed',on);$('#s-'+b.dataset.seg).hidden=!on}return}
   if(t.dataset.person!=null)return openPerson(t.dataset.person);

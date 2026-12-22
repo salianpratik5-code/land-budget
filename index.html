@@ -167,7 +167,6 @@ input[type=search]{min-height:42px;padding:8px 14px;border-radius:12px;backgroun
 .quick .main{grid-column:1/-1;flex-direction:row;align-items:center;gap:14px;background:var(--g);color:#fff}.quick .main .ic{background:#ffffff33}.quick .main small{display:block;font-weight:400;font-size:14px;color:#e3efff}
 .quick label:focus-within{outline:3px solid var(--g2);outline-offset:2px}
 .sheet input.vh{position:absolute;opacity:0;width:1px;height:1px;min-height:0;padding:0;pointer-events:none}
-.viewer img{width:100%;border-radius:16px}
 .tl{background:var(--card);border-radius:18px;padding:14px 16px;margin-top:12px;font-size:16px}
 .tl h4{margin:0 0 4px;font-size:17px;font-weight:600}
 .tl .meta,.meta{color:var(--mut);font-size:14px;margin:0 0 8px}
@@ -180,6 +179,23 @@ input[type=search]{min-height:42px;padding:8px 14px;border-radius:12px;backgroun
 .tl .btn.gbtn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;flex:1;margin-top:0}
 .tl .btn.ghostb,.btn.ghostb{background:var(--tint);color:var(--g2);margin-top:0}
 .spin{display:inline-block;width:14px;height:14px;border:2px solid var(--g2);border-right-color:transparent;border-radius:50%;margin-right:8px;vertical-align:-2px}
+/* Bill and receipt photos */
+.ic.th{padding:0;overflow:hidden;background:var(--fill)}.ic.th img{width:100%;height:100%;object-fit:cover}
+.fimg{position:absolute;inset:0;border:0;padding:0;background:none;width:100%;height:100%;font-size:13px;font-weight:600;color:var(--mut)}
+.doc{display:block;width:100%;border:0;padding:0;margin-top:12px;border-radius:18px;overflow:hidden;background:var(--card);color:var(--g2);font-weight:600}
+.doc img{display:block;width:100%;max-height:46dvh;object-fit:cover;object-position:top}
+.doc span{display:block;padding:13px}
+.kv{display:flex;justify-content:space-between;gap:16px;padding:13px 0;border-bottom:.5px solid var(--line)}.kv:last-child{border:0}
+.kv span{color:var(--mut)}.kv b{font-weight:500;text-align:right;overflow-wrap:anywhere}
+.ehead{text-align:center;padding:6px 0 18px}.ehead .big{font-size:40px}.ehead p:not(.big){margin:2px 0 0;color:var(--mut)}
+dialog.full{border:0;padding:0;margin:0;width:100vw;height:100dvh;max-width:none;max-height:none;background:#000;color:#fff}
+dialog.full[open]{display:grid;grid-template-rows:auto minmax(0,1fr)}
+.fbar{display:flex;justify-content:space-between;padding:calc(6px + env(safe-area-inset-top,0px)) 10px 6px}
+.fbar button{min-height:44px;padding:0 12px;border:0;background:none;color:#6cb4ff;font-weight:600}
+.fbody{overflow:auto;display:grid;place-items:center;overscroll-behavior:contain}
+.fbody img{max-width:100%;max-height:100%;cursor:zoom-in}
+.fbody.zoom{display:block}.fbody.zoom img{max-width:none;max-height:none;width:260%;cursor:zoom-out}
+.fbody p{padding:24px;text-align:center}.fbody a{color:#6cb4ff;font-weight:600}
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom,0px));background:#2c2c2ef2;color:#fff;padding:4px 8px 4px 18px;border-radius:99px;display:flex;gap:10px;align-items:center;z-index:20;box-shadow:0 6px 24px #0003;max-width:calc(100% - 32px);font-size:15px}
 #toast button{background:none;border:0;color:#6cb4ff;font-weight:600;min-height:44px;padding:0 10px}
 .note{font-size:14px;color:var(--mut)}
@@ -264,6 +280,7 @@ input[type=search]{min-height:42px;padding:8px 14px;border-radius:12px;backgroun
   <a href="#reports" id="t-reports"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 20h16M7 16v-5M12 16V6M17 16v-8"/></svg>Reports</a>
 </nav>
 <dialog class="sheet" id="sheet"><div class="sh"><h3 id="shTitle"></h3><button class="icon" data-close aria-label="Close"><span>✕</span></button></div><div class="sb" id="sb"></div></dialog>
+<dialog class="full" id="full" aria-label="Bill or receipt"><div class="fbar"><button id="fullX">Done</button><button id="fullShare">Share or save</button></div><div class="fbody" id="fullBody"></div></dialog>
 <div id="toast" hidden><span id="toastMsg"></span><button id="toastUndo">Undo</button></div>
 
 <script>
@@ -307,6 +324,7 @@ function status(m,html){const s=$('#status');if(html)s.innerHTML=m;else s.textCo
 const IC={bill:['#e8590c','M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5'],pay:['#0069d9','M12 19V5M6 11l6-6 6 6'],inc:['#5856d6','M12 5v14M6 13l6 6 6-6'],work:['#8e5b2e','M14 6l4 4M4 20l9-9M12 5l3-2 6 6-2 3z'],scan:['#0a6fd6','M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3M8 12h8'],photo:['#0a84c6','M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15 9h.01'],exp:['#d6336c','M3 7h18v12H3zM3 11h18M7 15h3'],land:['#0069d9','M3 20h18M5 20V10l7-6 7 6v10M10 20v-6h4v6'],warn:['#d70015','M12 4l9 16H3zM12 10v4M12 17h.01'],
 'Rent':['#5856d6','M4 11l8-7 8 7v9H4zM10 20v-6h4v6'],'Groceries':['#c2571a','M3 5h3l2 10h10l2-7H7M9 19h.01M17 19h.01'],'Food and dining':['#e0453a','M7 3v7M4 3v4a3 3 0 0 0 6 0V3M7 10v11M17 21V3c-3 2-4 6-3 10h3'],'Transport and fuel':['#0a6fd6','M4 16v-4l2-5h12l2 5v4zM4 12h16M7 16v2M17 16v2'],'Bills and utilities':['#b38600','M13 3L6 13h5l-1 8 7-10h-5z'],'Phone and internet':['#0a84c6','M8 3h8v18H8zM11 18h2'],'Shopping':['#d6336c','M5 8h14l1 12H4zM9 8a3 3 0 0 1 6 0'],'Health':['#d70015','M12 20C5 15 3 11 4 8c1-3 6-4 8 0 2-4 7-3 8 0 1 3-1 7-8 12z'],'Education':['#8e5b2e','M12 6c-2-1-5-2-8-1v13c3-1 6 0 8 1 2-1 5-2 8-1V5c-3-1-6 0-8 1zM12 6v13'],'Entertainment':['#9b3fc4','M4 5h16v14H4zM10 9l5 3-5 3z'],'Family':['#c2410c','M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20c0-4 3-6 6-6s6 2 6 6M16 6a3 3 0 0 1 0 5M18 14c2 1 3 3 3 6'],'EMI and loans':['#4b5563','M3 9l9-5 9 5zM5 9v9M10 9v9M14 9v9M19 9v9M3 20h18'],'Savings and investments':['#3f3dba','M4 19h16M5 15l5-5 3 3 6-7M15 6h4v4']};
 const ico=k=>{const [c,d]=IC[k]||['#6c6c70','M6 12h.01M12 12h.01M18 12h.01'];return `<span class="ic" style="--c:${c}" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg></span>`};
+const thumb=e=>{const f=(e.files||[]).find(x=>/^image\//.test(x.type)&&furl(x.id));return f?`<span class="ic th"><img src="${esc(furl(f.id))}" alt=""></span>`:''};
 const avatar=n=>`<span class="ic av" aria-hidden="true">${esc(n.split(/\s+/).filter(Boolean).slice(0,2).map(w=>[...w][0]).join('').toUpperCase()||'?')}</span>`;
 const dShort=s=>String(s).slice(0,4)===today().slice(0,4)?fmtD(s):fmtY(s);
 
@@ -331,7 +349,7 @@ function entryRow(e,wn){
   const isB=e.t==='bill',f=(e.files||[]).length;
   const label=isB?'Bill':(e.kind==='Advance'?'Advance':'Payment');
   const sub=[dShort(e.date),wn?label:'',isB&&+e.paid?inr(e.paid)+' paid':'',e.note,e.t==='pay'?e.mode:'',f?f+(f>1?' files':' file')+((e.files||[]).some(x=>x.en||isEng(x))?', in English':''):''].filter(Boolean).join(' · ');
-  return `<button class="row" data-e="${esc(e.id)}">${ico(isB?'bill':'pay')}<span class="rm"><b>${esc(wn||label)}</b><small>${esc(sub)||'&nbsp;'}</small></span><span class="ra ${isB?'':'pay'}">${inr(e.amt)}<small>${isB?'billed':'paid'}</small></span></button>`;
+  return `<button class="row" data-e="${esc(e.id)}">${thumb(e)||ico(isB?'bill':'pay')}<span class="rm"><b>${esc(wn||label)}</b><small>${esc(sub)||'&nbsp;'}</small></span><span class="ra ${isB?'':'pay'}">${inr(e.amt)}<small>${isB?'billed':'paid'}</small></span></button>`;
 }
 function renderLand(){
   const c=landCalc(),s=settings();
@@ -454,7 +472,7 @@ function renderYear(){
 
 function render(){
   renderHome();renderLand();renderPeople();renderBudget();renderLandRep();backupNudge();
-  if($('#sheet').open&&cur?.view==='work')openWork(cur.id);else if($('#sheet').open&&cur?.view==='person')openPerson(cur.id);else if($('#sheet').open&&cur?.view==='file')openViewer(cur.fid,cur.back);
+  if($('#sheet').open&&cur?.view==='work')openWork(cur.id);else if($('#sheet').open&&cur?.view==='person')openPerson(cur.id);else if($('#sheet').open&&cur?.view==='entry')openEntry(cur.id,cur.back);
 }
 
 /* ---------- Routing ---------- */
@@ -501,7 +519,7 @@ function openForm(kind,id,preset){
 }
 function drawFiles(){
   const el=$('#fileList');if(!el)return;
-  el.innerHTML=files.map((f,i)=>`<div class="fthumb">${/^image\//.test(f.type)?`<img src="${esc(furl(f.id))}" alt="">`:'PDF'}<button type="button" class="x" data-rf="${i}" aria-label="Remove file">✕</button></div>`).join('')+(uploading?`<div class="fthumb">Adding…</div>`:'');
+  el.innerHTML=files.map((f,i)=>`<div class="fthumb">${/^image\//.test(f.type)?`<img src="${esc(furl(f.id))}" alt="">`:''}<button type="button" class="fimg" data-full="${esc(f.id)}" aria-label="View file">${/^image\//.test(f.type)?'':'PDF'}</button><button type="button" class="x" data-rf="${i}" aria-label="Remove file">✕</button></div>`).join('')+(uploading?`<div class="fthumb">Adding…</div>`:'');
   const tb=$('#trList');if(tb)tb.innerHTML=files.map(f=>readHtml(f,true)).join('');
   drawPaid();if(cur?.ask==='reading'&&!files.some(reading))resetAsk();
 }
@@ -749,7 +767,7 @@ async function saveEn(fid){
   const d={...e};delete d.id;d.files=e.files.map(x=>x.id===fid?{...x,en:el.value.trim()}:x);
   try{await save(e.id,d);enDraft.delete(fid);const m2=$('#es-'+CSS.escape(fid));if(m2)m2.textContent='Saved.'}catch{if(msg)msg.textContent='Couldn’t save. Try again.'}
 }
-function refreshRead(){if(!$('#sheet').open)return;if(cur&&!cur.view)drawFiles();else if(cur?.view==='file')openViewer(cur.fid,cur.back)}
+function refreshRead(){if(!$('#sheet').open)return;if(cur&&!cur.view)drawFiles();else if(cur?.view==='entry')openEntry(cur.id,cur.back)}
 
 /* ---------- Delete with undo ---------- */
 let undoT=null,undoData=null;
@@ -772,7 +790,7 @@ function openWork(id){
   openSheet(x.w.name,`${x.w.who?`<p class="note" style="margin-top:0">${esc(x.w.who)}${x.w.note?' · '+esc(x.w.note):''}</p>`:''}<div class="dfig"><div><span>Billed</span><b>${inr(x.billed)}</b></div><div><span>Paid</span><b>${inr(x.paid)}</b></div><div><span>${x.bal<0?'Advance held':'Balance to pay'}</span><b style="color:${x.bal>0?'var(--red)':'var(--g2)'}">${inr(Math.abs(x.bal))}</b></div></div>${+x.w.est?`<p class="note">Estimate ${inr(x.w.est)}</p>`:''}
   <div class="sbtns" style="margin:0 0 8px"><button class="btn" data-add="bill" data-pw="${esc(id)}">Add bill</button><button class="btn" data-add="pay" data-pw="${esc(id)}">Add payment</button></div>
   ${ents.length?`<button type="button" class="filebtn" data-stmt="${esc(id)}" style="margin:0 0 8px">Share statement</button>`:''}
-  <div class="list">${ents.map(e=>entryRow(e)+((e.files||[]).length?`<div class="files" style="margin:-4px 0 8px 76px">${e.files.map(f=>`<button class="fthumb" data-view="${esc(f.id)}" aria-label="Open file">${/^image\//.test(f.type)?`<img src="${esc(furl(f.id))}" alt="">`:'PDF'}</button>`).join('')}</div>`:'')).join('')||'<p class="note">No bills or payments for this work yet.</p>'}</div>
+  <div class="list">${ents.map(e=>entryRow(e)+((e.files||[]).length?`<div class="files" style="margin:-4px 0 8px 76px">${e.files.map(f=>`<button class="fthumb" data-full="${esc(f.id)}" aria-label="View file">${/^image\//.test(f.type)?`<img src="${esc(furl(f.id))}" alt="">`:'PDF'}</button>`).join('')}</div>`:'')).join('')||'<p class="note">No bills or payments for this work yet.</p>'}</div>
   <div class="sbtns"><button class="btn del" data-ew="${esc(id)}" style="flex:1;background:var(--tint);color:var(--g2)">Edit work details</button></div>`);
 }
 function statementText(id){
@@ -802,12 +820,35 @@ async function shareStatement(){
   window.open('https://wa.me/?text='+encodeURIComponent(text),'_blank','noopener');
 }
 function fileOwner(fid){const e=[...rows.values()].find(r=>(r.files||[]).some(x=>x.id===fid));return {e,f:e?.files.find(x=>x.id===fid)}}
-function openViewer(fid,back){
-  if(back===undefined)back=cur?.view==='work'?cur.id:null;
-  const {e,f}=fileOwner(fid);if(!f)return back?openWork(back):closeSheet();
-  cur={view:'file',fid,back,eid:e.id};
-  const url=furl(fid),img=/^image\//.test(f.type);
-  openSheet('Bill file',`<div class="viewer">${readHtml(f,false)}${img?`<img src="${esc(url)}" alt="Bill" style="margin-top:12px">`:`<p><a class="link" href="${esc(url)}" target="_blank" rel="noopener">Open PDF</a></p>`}${back?`<div class="sbtns"><button class="btn" data-back="${esc(back)}">Back</button></div>`:''}</div>`);
+function openEntry(id,back){
+  const e=rows.get(id);if(!e)return closeSheet();
+  if(back===undefined)back=cur?.view==='work'||cur?.view==='person'?{v:cur.view,id:cur.id}:null;
+  cur={view:'entry',id,back};
+  const isB=e.t==='bill',w=rows.get(e.work),fs=e.files||[],kv=(k,v)=>v?`<div class="kv"><span>${k}</span><b>${esc(v)}</b></div>`:'';
+  openSheet(isB?'Bill':e.kind==='Advance'?'Advance':'Payment',`<div class="ehead"><p class="big">${inr(e.amt)}</p><p>${isB?'billed':'paid'} on ${esc(fmtY(e.date))}</p></div>
+  <div class="list">${kv('Work',w?.name||'Unassigned')}${kv('Contractor',w?.who)}${isB?kv('Paid on this bill',+e.paid?inr(e.paid):''):kv('Paid by',e.mode)}${kv(isB?'For':'Note',e.note)}</div>
+  <h3 class="h3">${isB?'Bill photo or PDF':'Receipt'}</h3>
+  ${fs.map(f=>{const u=furl(f.id);return (!u?'<p class="note">This file is missing from this phone.</p>':/^image\//.test(f.type)?`<button type="button" class="doc" data-full="${esc(f.id)}"><img src="${esc(u)}" alt="${isB?'Bill':'Receipt'}"><span>View full screen</span></button>`:`<button type="button" class="doc" data-full="${esc(f.id)}"><span>Open PDF</span></button>`)+readHtml(f,false)}).join('')||`<p class="note">No ${isB?'bill photo':'receipt'} added yet. Tap Edit to attach one.</p>`}
+  <div class="sbtns">${back?`<button type="button" class="btn ghostb" ${back.v==='work'?'data-back':'data-person'}="${esc(back.id)}">Back</button>`:''}<button type="button" class="btn" data-edit="${esc(id)}">Edit</button></div>`);
+}
+/* Full-screen photo: tap to zoom in on a spot, tap again to fit. */
+let fullId=null;
+function openFull(fid){
+  const u=furl(fid),f=files.find(x=>x.id===fid)||fileOwner(fid).f;if(!f)return;fullId=fid;
+  const b=$('#fullBody');b.classList.remove('zoom');
+  b.innerHTML=!u?'<p>This file is missing from this phone.</p>':/^image\//.test(f.type)?`<img src="${esc(u)}" alt="Bill or receipt">`:`<p>PDF file<br><br><a href="${esc(u)}" target="_blank" rel="noopener">Open PDF</a><br><br>If it doesn’t open, tap Share or save.</p>`;
+  $('#fullShare').hidden=!u;$('#full').showModal();
+}
+$('#fullBody').addEventListener('click',e=>{
+  if(e.target.tagName!=='IMG')return;const b=$('#fullBody'),r=e.target.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
+  if(b.classList.toggle('zoom'))b.scrollTo(e.target.offsetWidth*x-b.clientWidth/2,e.target.offsetHeight*y-b.clientHeight/2);
+});
+$('#full').addEventListener('close',()=>{$('#fullBody').innerHTML='';fullId=null});
+async function shareFull(){
+  const id=fullId;if(!id)return;
+  const blob=await fetch(furl(id)).then(r=>r.blob()),ext=/pdf/.test(blob.type)?'pdf':/png/.test(blob.type)?'png':/webp/.test(blob.type)?'webp':'jpg',file=new File([blob],'bill-or-receipt.'+ext,{type:blob.type});
+  if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file]});return}catch(e){if(e?.name==='AbortError')return}}
+  const a=document.createElement('a');a.href=furl(id);a.download=file.name;a.click();
 }
 
 /* ---------- Settings & backup ---------- */
@@ -825,7 +866,7 @@ function openSettings(){
   <p class="err" id="keyMsg"></p><p class="meta" style="margin:0">The key and your records stay on this phone. Only the bill photo or PDF is sent to Google to be read and translated; on the free plan Google may use it to improve its service.</p></div>
   <div class="tl"><h4>Backup</h4><p class="meta">Your records and bill photos are saved only on this phone. Last backup: <b>${esc(ago(s.lastBackup))}</b>. Save a backup file regularly and keep it in Google Drive or send it to yourself on WhatsApp, so nothing is lost if the phone is lost or changed.</p>
   <div class="sbtns"><button type="button" class="btn" id="bkShare">Save backup</button><label class="btn ghostb" style="display:inline-flex;align-items:center;justify-content:center;cursor:pointer">Restore<input type="file" id="restoreFile" accept=".json,application/json" hidden></label></div><p class="err" id="bkMsg"></p></div>
-  <p class="note" style="margin:0 0 8px">App version 8 (new design, contractors and reports). If you don’t see a “Translate with Google Lens” button on bills, close the app fully and open it again with internet.</p><form id="sfrm"><label class="fl" for="s-name">Land project name</label><input id="s-name" value="${esc(s.name||'Mangalore land')}">
+  <p class="note" style="margin:0 0 8px">App version 9 (view bills and receipts full screen). If you don’t see a “Translate with Google Lens” button on bills, close the app fully and open it again with internet.</p><form id="sfrm"><label class="fl" for="s-name">Land project name</label><input id="s-name" value="${esc(s.name||'Mangalore land')}">
   <label class="fl" for="s-sal">Usual monthly salary (₹)</label><input id="s-sal" type="number" inputmode="decimal" min="0" value="${esc(s.salary??'')}"><p class="note">Filled in for you when you add salary.</p>
   <label class="fl">Expense categories and monthly limits (₹, optional)</label><div id="crows">${cats().map((c,i)=>catRow(c,i)).join('')}</div>
   <button type="button" class="filebtn" id="addCat">Add category</button><p class="err" id="ferr"></p><div class="sbtns"><button class="btn">Save settings</button></div></form>`);
@@ -903,8 +944,11 @@ document.addEventListener('click',e=>{
   if(t.dataset.again){const u=upcoming().find(x=>x.e.id===t.dataset.again);if(u)openForm('exp',null,{amt:u.e.amt,cat:u.e.cat,note:u.e.note,mode:u.e.mode,rep:u.e.rep,date:u.due>today()?today():u.due});return}
   if(t.dataset.w)return openWork(t.dataset.w);
   if(t.dataset.ew)return openForm('work',t.dataset.ew);
-  if(t.dataset.e){const r=rows.get(t.dataset.e);if(r)openForm(r.t,r.id);return}
-  if(t.dataset.view)return openViewer(t.dataset.view);
+  if(t.dataset.e){const r=rows.get(t.dataset.e);if(r)r.t==='bill'||r.t==='pay'?openEntry(r.id):openForm(r.t,r.id);return}
+  if(t.dataset.full)return openFull(t.dataset.full);
+  if(t.dataset.edit){const r=rows.get(t.dataset.edit);if(r)openForm(r.t,r.id);return}
+  if(t.id==='fullX')return $('#full').close();
+  if(t.id==='fullShare')return shareFull();
   if(t.dataset.stmt)return openStatement(t.dataset.stmt);
   if(t.id==='stShare')return shareStatement();
   if(t.id==='stCopy'){navigator.clipboard?.writeText($('#stmt').value).then(()=>{t.textContent='Copied'},()=>{t.textContent='Copy not allowed'});return}

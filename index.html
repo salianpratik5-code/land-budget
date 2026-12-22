@@ -255,7 +255,7 @@ function barHtml(x){const est=+x.w.est||0,sc=Math.max(est,x.billed,x.paid)||1;re
 function entryRow(e,wn){
   const isB=e.t==='bill',f=(e.files||[]).length;
   const label=isB?'Bill':(e.kind==='Advance'?'Advance':'Payment');
-  const sub=[e.note,e.t==='pay'?e.mode:'',f?f+(f>1?' files':' file')+((e.files||[]).some(x=>x.en)?', in English':''):''].filter(Boolean).join(' · ');
+  const sub=[e.note,e.t==='pay'?e.mode:'',f?f+(f>1?' files':' file')+((e.files||[]).some(x=>x.en||isEng(x))?', in English':''):''].filter(Boolean).join(' · ');
   return `<button class="row" data-e="${esc(e.id)}"><span class="rd">${esc(fmtD(e.date))}<br>${esc(pd(e.date).getFullYear())}</span><span class="rm"><b>${esc(label)}${wn?' · '+esc(wn):''}</b><small>${esc(sub)||'&nbsp;'}</small></span><span class="ra ${isB?'':'pay'}">${inr(e.amt)}<small>${isB?'billed':'paid'}</small></span></button>`;
 }
 function renderLand(){
@@ -424,6 +424,14 @@ function amounts(text){
   }
   return [...out].sort((a,b)=>b-a).slice(0,4);
 }
+// Bills already in English need no translation. The online reader's answer wins; otherwise use clearly printed text read on the phone.
+const forceTl=new Set();
+function isEng(f){
+  if(f.ai)return !!f.ai.eng;
+  const t=f.ocr?.text||'';if(!(f.ocr?.conf>=80))return false;
+  const en=(t.match(/[a-z]/gi)||[]).length,other=(t.match(/[\u0900-\u0DFF]/g)||[]).length;
+  return en>=20&&other<=en*0.05;
+}
 let queue=Promise.resolve();
 function readBill(f,ctx){
   work.set(f.id,'Waiting to read…');refreshRead();
@@ -444,7 +452,7 @@ function readBill(f,ctx){
   });
 }
 function readHtml(f,inForm){
-  if(!/^image\//.test(f.type))return inForm?'<p class="note">For a PDF bill, also attach a photo or screenshot of it to translate it.</p>':'';
+  if(!/^image\//.test(f.type))return inForm?'<p class="note">If a PDF bill is not in English, also attach a photo or screenshot of it to translate it.</p>':'';
   const id=esc(f.id),w=work.get(f.id),o=f.ocr,en=enDraft.has(f.id)?enDraft.get(f.id):(f.en||'');
   let phone='';
   if(w&&w!=='err')phone=`<p class="meta" style="margin:0"><span class="spin"></span><span id="rd-${id}">${esc(w)}</span></p>`;
@@ -455,11 +463,18 @@ function readHtml(f,inForm){
     <div class="sbtns"><a class="btn ghostb gbtn" href="${esc(gt)}" target="_blank" rel="noopener">Google Translate</a><button type="button" class="btn ghostb" data-copytxt="${id}">Copy text</button></div></details>
     ${inForm&&o.nums?.length?`<p class="meta" style="margin:10px 0 4px">Amounts found. Tap one to use it as the bill amount:</p><div class="chips">${o.nums.map(n=>`<button type="button" class="chipb" data-amt="${n}">${inr(n)}</button>`).join('')}</div>`:''}`}
   const aw=aiWork.get(f.id),key=!!getKey();
+  if(!aw&&!en&&!forceTl.has(f.id)&&isEng(f)){
+    const ch=f.ai?.checks||[],nums=!f.ai&&inForm?o?.nums||[]:[];
+    return `<div class="tl"><h4>Bill in English</h4><p class="meta" style="margin:0">This bill is already in English, so no translation is needed.</p>
+    ${ch.length?`<p class="meta" style="margin:10px 0 0"><b>Please check:</b><br>${ch.map(c=>esc(c)).join('<br>')}</p>`:''}
+    ${nums.length?`<p class="meta" style="margin:10px 0 4px">Amounts found. Tap one to use it as the bill amount:</p><div class="chips">${nums.map(n=>`<button type="button" class="chipb" data-amt="${n}">${inr(n)}</button>`).join('')}</div>`:''}
+    <button type="button" class="link" data-force="${id}">Not in English? Translate it</button></div>`;
+  }
   let auto;
-  if(aw==='busy')auto=`<p class="meta" style="margin:0"><span class="spin"></span>Translating this bill to English automatically… usually 5–20 seconds.</p>`;
+  if(aw==='busy')auto=`<p class="meta" style="margin:0"><span class="spin"></span>Reading this bill and translating it if needed… usually 5–20 seconds.</p>`;
   else if(aw)auto=`<p class="err" style="margin:0">${esc(aw)}</p><button type="button" class="btn lensb" data-ai="${id}">Try again</button>`;
   else if(key)auto=f.ai?`<p class="meta" style="margin:0">Translated automatically. Check it against the paper bill.</p><button type="button" class="link" data-ai="${id}">Translate again</button>`:`<button type="button" class="btn lensb" data-ai="${id}">Translate to English</button>`;
-  else auto=`<p class="meta" style="margin:0">Turn on automatic translation once in <button type="button" class="link" id="goSet" style="min-height:0;padding:0">Settings</button>, and every bill photo is translated by itself.</p>`;
+  else auto=`<p class="meta" style="margin:0">Turn on automatic translation once in <button type="button" class="link" id="goSet" style="min-height:0;padding:0">Settings</button>, and every bill photo that is not in English is translated by itself.</p>`;
   const lensBtn=`<details${key?'':' open'}><summary>Or use Google Lens</summary><button type="button" class="btn ghostb lensb" data-lens="${id}">Translate with Google Lens</button><p class="meta" style="margin:8px 0 0">Lens opens with this photo. Tap <b>Translate</b>, then <b>Select all</b> and <b>Copy</b>, come back here and paste below.</p><p class="err" id="lm-${id}"></p></details>`;
   return `<div class="tl"><h4>Bill in English</h4>${auto}
   <label class="fl" for="en-${id}" style="margin-top:4px">English text of this bill</label>
@@ -473,15 +488,16 @@ const setKey=k=>{try{k?localStorage.setItem('gemKey',k):localStorage.removeItem(
 const AI_PROMPT=`This photo is a bill, invoice, estimate or receipt for agricultural, plantation or construction work on land near Mangalore, Karnataka, India. It is often HANDWRITTEN in a notebook, in Kannada (sometimes Tulu words or English mixed in). Read it very carefully, including crossed-out parts (ignore those), and translate it into simple English.
 Common words: ಗಂಟೆ hours, ದಿನ day, ದಿನಕ್ಕೆ per day, ಹೆಂಗಸು woman/women workers, ಗಂಡಸು man/men workers, ಕೂಲಿ wages, ತೋಟ ಕೆಲಸ plantation/garden work, ಗೊಬ್ಬರ manure, ಬುಟ್ಟಿ basket, ಊಟ-ತಿಂಡಿ meals and snacks, ಗಿಡ plants, ಬಾಳೆ banana, ಅಡಿಕೆ arecanut, ತೆಂಗು coconut, ಮರಳು sand, ಜಲ್ಲಿ gravel, ಕಲ್ಲು stone, ಸಿಮೆಂಟ್ cement, ಮುಂಗಡ advance, ಬಾಕಿ balance, ಒಟ್ಟು total, less = deduction.
 Re-add every subtotal and the total yourself and report any arithmetic that does not match what is written.
+If all the wording on the bill is already in English (numbers and names don't matter), set "already_english" to true, do not copy out its lines (leave every "lines" empty), and still fill in everything else. If any item is in Kannada or another language, set it to false and translate the whole bill.
 Reply with only this JSON:
-{"date":"YYYY-MM-DD or null","vendor":"who issued it, in English, or null","sections":[{"heading":"English heading or null","lines":[{"description":"English, with quantities and rates","amount":number or null}],"subtotal":number or null}],"total":number or null,"deductions":[{"description":"English, e.g. Less (advance paid)","amount":number}],"balance":number or null,"checks":["each arithmetic mismatch or unclear item, in plain English"]}
+{"already_english":true or false,"date":"YYYY-MM-DD or null","vendor":"who issued it, in English, or null","sections":[{"heading":"English heading or null","lines":[{"description":"English, with quantities and rates","amount":number or null}],"subtotal":number or null}],"total":number or null,"deductions":[{"description":"English, e.g. Less (advance paid)","amount":number}],"balance":number or null,"checks":["each arithmetic mismatch or unclear item, in plain English"]}
 Amounts are rupees as plain numbers. Two-digit years like 26 mean 2026.`;
 const MODELS=['gemini-flash-latest','gemini-2.5-flash'];
-async function gemini(blob,key){
+async function gemini(blob,key,force){
   const data=await b64(blob);let last='';
   for(const m of MODELS){
     const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${encodeURIComponent(key)}`,{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({contents:[{parts:[{text:AI_PROMPT},{inline_data:{mime_type:blob.type||'image/jpeg',data}}]}],generationConfig:{responseMimeType:'application/json',temperature:0.1}})});
+      body:JSON.stringify({contents:[{parts:[{text:AI_PROMPT+(force?'\nThe user says this bill is NOT fully in English: set "already_english" to false and write out every line in English.':'')},{inline_data:{mime_type:blob.type||'image/jpeg',data}}]}],generationConfig:{responseMimeType:'application/json',temperature:0.1}})});
     const j=await r.json().catch(()=>({}));
     if(r.status===404){last='model';continue}
     if(!r.ok){const reason=j?.error?.details?.find?.(d=>d.reason)?.reason||j?.error?.status||'';throw {status:r.status,reason,msg:j?.error?.message}}
@@ -507,9 +523,9 @@ function aiRead(f,ctx){
   aiQueue.p=aiQueue.p.then(async()=>{
     try{
       const blob=await fetch(furl(f.id)).then(r=>r.blob());
-      const a=await gemini(blob,key);
-      const ai={date:a.date??null,vendor:a.vendor??null,total:num(a.total),balance:num(a.balance),at:Date.now()};
-      f.ai=ai;f.en=aiText(a);enDraft.delete(f.id);aiWork.delete(f.id);
+      const force=forceTl.has(f.id),a=await gemini(blob,key,force),eng=!force&&a.already_english===true;
+      const ai={date:a.date??null,vendor:a.vendor??null,total:num(a.total),balance:num(a.balance),eng,checks:eng?(a.checks||[]).filter(Boolean).map(String).slice(0,10):[],at:Date.now()};
+      f.ai=ai;f.en=eng?'':aiText(a);enDraft.delete(f.id);aiWork.delete(f.id);
       if(ctx&&cur===ctx&&!ctx.saved){
         const am=$('#f-amt');if(am&&!am.value&&ai.total>0)am.value=ai.total;
         const n=$('#f-note');if(n&&!n.value&&a.sections?.[0]?.heading)n.value=String(a.sections.map(x=>x?.heading).filter(Boolean).join(', ')).slice(0,120);
@@ -581,14 +597,14 @@ function openSettings(){
   const s=settings();cur={view:'set'};
   const k=getKey();
   openSheet('Settings and backup',`<div class="tl" style="margin-top:0"><h4>Automatic bill translation</h4>
-  ${k?`<p class="meta">On. Every bill photo you attach is translated to English by itself using Google Gemini (needs internet).</p><div class="sbtns"><button type="button" class="btn ghostb" id="keyDel">Turn off</button></div>`
+  ${k?`<p class="meta">On. Every bill photo you attach is read by Google Gemini (needs internet) and translated if it is not already in English.</p><div class="sbtns"><button type="button" class="btn ghostb" id="keyDel">Turn off</button></div>`
   :`<p class="meta">Reads handwritten Kannada bills and translates them to English by itself. It uses Google’s free Gemini service, so you need a free key from your Google account (one time):</p>
   <p class="meta" style="margin:0 0 6px">1. Open <a class="link" style="min-height:0;padding:0" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> and sign in with Google.<br>2. Tap <b>Create API key</b>, then copy the key.<br>3. Paste it here and tap Turn on.</p>
   <input id="keyIn" type="password" autocomplete="off" placeholder="Paste your key here" aria-label="Gemini key"><div class="sbtns"><button type="button" class="btn" id="keySave">Turn on</button></div>`}
-  <p class="err" id="keyMsg"></p><p class="meta" style="margin:0">The key and your records stay on this phone. Only the bill photo is sent to Google to be translated; on the free plan Google may use it to improve its service.</p></div>
+  <p class="err" id="keyMsg"></p><p class="meta" style="margin:0">The key and your records stay on this phone. Only the bill photo is sent to Google to be read and translated; on the free plan Google may use it to improve its service.</p></div>
   <div class="tl"><h4>Backup</h4><p class="meta">Your records and bill photos are saved only on this phone. Last backup: <b>${esc(ago(s.lastBackup))}</b>. Save a backup file regularly and keep it in Google Drive or send it to yourself on WhatsApp, so nothing is lost if the phone is lost or changed.</p>
   <div class="sbtns"><button type="button" class="btn" id="bkShare">Save backup</button><label class="btn ghostb" style="display:inline-flex;align-items:center;justify-content:center;cursor:pointer">Restore from backup<input type="file" id="restoreFile" accept=".json,application/json" hidden></label></div><p class="err" id="bkMsg"></p></div>
-  <p class="note" style="margin:0 0 8px">App version 4 (automatic translation). If you don’t see a “Translate with Google Lens” button on bills, close the app fully and open it again with internet.</p><form id="sfrm"><label class="fl" for="s-name">Land project name</label><input id="s-name" value="${esc(s.name||'Mangalore land')}">
+  <p class="note" style="margin:0 0 8px">App version 5 (English bills are not translated). If you don’t see a “Translate with Google Lens” button on bills, close the app fully and open it again with internet.</p><form id="sfrm"><label class="fl" for="s-name">Land project name</label><input id="s-name" value="${esc(s.name||'Mangalore land')}">
   <label class="fl" for="s-sal">Usual monthly salary (₹)</label><input id="s-sal" type="number" inputmode="decimal" min="0" value="${esc(s.salary??'')}"><p class="note">Filled in for you when you add salary.</p>
   <label class="fl">Expense categories and monthly limits (₹, optional)</label><div id="crows">${cats().map((c,i)=>catRow(c,i)).join('')}</div>
   <button type="button" class="filebtn" id="addCat">Add category</button><p class="err" id="ferr"></p><div class="sbtns"><button class="btn">Save settings</button></div></form>`);
@@ -666,6 +682,7 @@ document.addEventListener('click',e=>{
   if(t.dataset.back)return openWork(t.dataset.back);
   if(t.dataset.read){const id=t.dataset.read;if(cur&&!cur.view){const f=files.find(x=>x.id===id);if(f)readBill(f,cur)}else{const {e:o,f}=fileOwner(id);if(f)readBill({...f},{id:o.id,saved:true})}return}
   if(t.dataset.lens)return lens(t.dataset.lens);
+  if(t.dataset.force){const id=t.dataset.force;forceTl.add(id);if(!getKey())return refreshRead();t.dataset.ai=id}
   if(t.dataset.ai){const id=t.dataset.ai;if(cur&&!cur.view){const f=files.find(x=>x.id===id);if(f)aiRead(f,cur)}else{const {e:o,f}=fileOwner(id);if(f)aiRead({...f},{id:o.id,saved:true})}return}
   if(t.id==='goSet')return openSettings();
   if(t.id==='keySave')return saveKey();

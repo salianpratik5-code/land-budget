@@ -2,7 +2,7 @@
 
 A phone app (installable web app) for:
 
-- **Land project**: works, bills (with photos/PDFs), advances and payments; shows billed, paid, balance left to pay and advance held.
+- **Land project**: works, bills (with photos/PDFs), advances and payments. The bill amount and the optional amount paid are filled in from the bill photo when they can be read; shows billed, paid, balance left to pay and advance held.
 - **Monthly budget**: salary/income and expenses by category, monthly limits, yearly summary.
 
 ## Privacy and storage

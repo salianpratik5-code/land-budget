@@ -241,7 +241,7 @@ function landCalc(){
   for(const e of [...all('bill'),...all('pay')]){
     let x=map.get(e.work);
     if(!x){x={w:{id:e.work,name:'Unassigned',status:'Ongoing'},billed:0,paid:0,n:0};map.set(e.work,x)}
-    x[e.t==='bill'?'billed':'paid']+=+e.amt||0;x.n++;
+    x[e.t==='bill'?'billed':'paid']+=+e.amt||0;if(e.t==='bill')x.paid+=+e.paid||0;x.n++;
   }
   const list=[...map.values()];let billed=0,paid=0,due=0,adv=0;
   for(const x of list){x.bal=x.billed-x.paid;billed+=x.billed;paid+=x.paid;if(x.bal>0)due+=x.bal;else adv-=x.bal}
@@ -255,7 +255,7 @@ function barHtml(x){const est=+x.w.est||0,sc=Math.max(est,x.billed,x.paid)||1;re
 function entryRow(e,wn){
   const isB=e.t==='bill',f=(e.files||[]).length;
   const label=isB?'Bill':(e.kind==='Advance'?'Advance':'Payment');
-  const sub=[e.note,e.t==='pay'?e.mode:'',f?f+(f>1?' files':' file')+((e.files||[]).some(x=>x.en||isEng(x))?', in English':''):''].filter(Boolean).join(' · ');
+  const sub=[isB&&+e.paid?inr(e.paid)+' paid':'',e.note,e.t==='pay'?e.mode:'',f?f+(f>1?' files':' file')+((e.files||[]).some(x=>x.en||isEng(x))?', in English':''):''].filter(Boolean).join(' · ');
   return `<button class="row" data-e="${esc(e.id)}"><span class="rd">${esc(fmtD(e.date))}<br>${esc(pd(e.date).getFullYear())}</span><span class="rm"><b>${esc(label)}${wn?' · '+esc(wn):''}</b><small>${esc(sub)||'&nbsp;'}</small></span><span class="ra ${isB?'':'pay'}">${inr(e.amt)}<small>${isB?'billed':'paid'}</small></span></button>`;
 }
 function renderLand(){
@@ -326,7 +326,7 @@ addEventListener('hashchange',route);route();
 /* ---------- Forms ---------- */
 const FORMS={
   work:{title:'Work',f:[['name','Work name, e.g. Compound wall','text',1],['who','Contractor or person','text'],['est','Estimated or agreed cost (₹)','num'],['status','Status','sel',0,['Ongoing','Completed']],['note','Notes','area']]},
-  bill:{title:'Bill',f:[['work','For which work','work',1],['date','Bill date','date',1],['amt','Bill amount (₹)','num',1],['note','What the bill is for','text'],['files','Photo or PDF of the bill','file']]},
+  bill:{title:'Bill',f:[['work','For which work','work',1],['date','Bill date','date',1],['amt','Bill amount (₹)','num',1],['paid','Amount paid (₹), optional','num'],['note','What the bill is for','text'],['files','Photo or PDF of the bill','file']]},
   pay:{title:'Payment',f:[['work','Paid for which work','work',1],['kind','Type','sel',0,['Advance','Payment against bill']],['date','Date paid','date',1],['amt','Amount paid (₹)','num',1],['mode','Paid by','sel',0,['Cash','UPI','Bank transfer','Cheque']],['note','Note','text'],['files','Receipt (optional)','file']]},
   inc:{title:'Income',f:[['src','Source','sel',0,['Salary','Bonus','Rent received','Interest','Other']],['date','Date received','date',1],['amt','Amount (₹)','num',1],['note','Note','text']]},
   exp:{title:'Expense',f:[['amt','Amount (₹)','num',1],['cat','Category','cat',1],['note','What for','text'],['date','Date','date',1],['mode','Paid by','sel',0,['UPI','Cash','Card','Bank transfer']]]}
@@ -342,7 +342,7 @@ function fieldHtml([k,label,type,req,o],v){
   else if(type==='cat'){const l=cats().map(c=>c.n);if(v&&!l.includes(v))l.push(v);inp=`<select id="${id}">${opts(l.map(x=>[x,x]),v)}</select>`}
   else if(type==='area')inp=`<textarea id="${id}" rows="3">${esc(v)}</textarea>`;
   else inp=`<input id="${id}" type="${type==='num'?'number':type}" ${type==='num'?'inputmode="decimal" step="any" min="0"':''} value="${esc(v??'')}" ${req?'required':''}>`;
-  return `<label class="fl" for="${id}">${esc(label)}</label>${inp}`;
+  return `<label class="fl" for="${id}">${esc(label)}</label>${inp}${k==='paid'?'<div id="paidNote"></div>':''}`;
 }
 function openSheet(title,html){$('#shTitle').textContent=title;$('#sb').innerHTML=html;const d=$('#sheet');if(!d.open)d.showModal()}
 function openForm(kind,id,preset){
@@ -359,6 +359,26 @@ function drawFiles(){
   const el=$('#fileList');if(!el)return;
   el.innerHTML=files.map((f,i)=>`<div class="fthumb">${/^image\//.test(f.type)?`<img src="${esc(furl(f.id))}" alt="">`:'PDF'}<button type="button" class="x" data-rf="${i}" aria-label="Remove file">✕</button></div>`).join('')+(uploading?`<div class="fthumb">Adding…</div>`:'');
   const tb=$('#trList');if(tb)tb.innerHTML=files.map(f=>readHtml(f,true)).join('');
+  drawPaid();
+}
+/* Amount paid: filled from the bill, but always the user's choice. */
+const readPaid=f=>num(f.ai?f.ai.paid:f.ocr?.paid);
+const paidOnBill=()=>{for(const f of [...files].reverse()){const p=readPaid(f);if(p>0)return p}return null};
+function paidAlready(p){
+  const w=$('#f-work')?.value,l=[...all('pay').map(e=>[e,+e.amt||0]),...all('bill').map(e=>[e,+e.paid||0])].filter(([e,a])=>a>0&&e.work===w&&e.id!==cur?.id).map(x=>x[1]);
+  return l.includes(p)||(l.length>1&&l.reduce((a,b)=>a+b,0)===p);
+}
+function drawPaid(){
+  const n=$('#paidNote'),el=$('#f-paid');if(!n||!el)return;
+  const p=paidOnBill();if(!p){n.innerHTML='';return}
+  const dup=paidAlready(p)?` You already have ${inr(p)} recorded as paid for this work, so adding it here would count it twice.`:'';
+  n.innerHTML=el.value===''?`<p class="meta" style="margin:4px 0 0">The bill shows ${inr(p)} paid.${dup}</p><button type="button" class="link" data-paid="${p}">Fill in ${inr(p)}</button>`
+    :+el.value===p?`<p class="meta" style="margin:4px 0 0">Read from the bill. Please check it.${dup||' Leave it blank if you already added this payment.'}</p><button type="button" class="link" data-paid="">Leave blank</button>`:'';
+}
+function fillAmounts(ctx,total,paid){
+  if(!ctx||cur!==ctx||ctx.saved)return;
+  const am=$('#f-amt'),v=ctx.kind==='pay'&&paid>0?paid:total;if(am&&!am.value&&v>0)am.value=v;
+  const pe=$('#f-paid');if(pe&&!ctx.id&&!ctx.paidTouched&&pe.value===''&&paid>0&&!paidAlready(paid))pe.value=paid;
 }
 async function shrink(f){
   if(!/^image\/(jpeg|png|webp)$/.test(f.type))return f;
@@ -399,7 +419,8 @@ $('#sheet').addEventListener('close',()=>{
   cur=null;enDraft.clear();
 });
 $('#sb').addEventListener('submit',e=>{e.preventDefault();if(cur&&!cur.view)submit()});
-$('#sb').addEventListener('change',e=>{if(e.target.id==='f-file'){addFiles([...e.target.files]);e.target.value=''}if(e.target.id==='restoreFile'&&e.target.files[0])pickRestore(e.target.files[0])});
+$('#sb').addEventListener('input',e=>{if(e.target.id==='f-paid'){if(cur)cur.paidTouched=true;drawPaid()}});
+$('#sb').addEventListener('change',e=>{if(e.target.id==='f-work')drawPaid();if(e.target.id==='f-file'){addFiles([...e.target.files]);e.target.value=''}if(e.target.id==='restoreFile'&&e.target.files[0])pickRestore(e.target.files[0])});
 
 /* ---------- Reading Kannada bills on the phone ---------- */
 let ocrW=null,ocrP=null,ocrBusy=null;const work=new Map();
@@ -432,6 +453,20 @@ function isEng(f){
   const en=(t.match(/[a-z]/gi)||[]).length,other=(t.match(/[\u0900-\u0DFF]/g)||[]).length;
   return en>=20&&other<=en*0.05;
 }
+// Total and paid amounts from clearly printed text. Paid is only trusted when it fits within the total.
+function printedAmounts(text,conf){
+  if(!(conf>=80))return {total:null,paid:null};
+  const last=l=>{const m=[...l.replace(/\d{1,4}[\/.-]\d{1,2}[\/.-]\d{2,4}/g,' ').replace(/\d+(\.\d+)?\s*%/g,' ').matchAll(/\d[\d,]*(?:\.\d{1,2})?/g)].map(x=>+x[0].replace(/,/g,'')).filter(n=>n>=10&&n<1e8);return m.length?m[m.length-1]:null};
+  let total=null,grand=null,paid=null;
+  for(const l of knDigits(text).split('\n')){
+    const n=last(l);if(n==null||/balance|\bdue\b|to be paid|not paid|ಬಾಕಿ/i.test(l))continue;
+    if(/\b(paid|advance|received)\b|ಮುಂಗಡ|ಪಾವತಿ/i.test(l))paid=n;
+    else if(/grand\s*total|net\s*(total|amount)/i.test(l))grand=n;
+    else if(/\btotal\b|ಒಟ್ಟು/i.test(l)&&!/sub\s*-?\s*total|qty|quantity|bags|items/i.test(l))total=n;
+  }
+  total=grand??total;
+  return {total,paid:total!=null&&paid<=total?paid:null};
+}
 let queue=Promise.resolve();
 function readBill(f,ctx){
   work.set(f.id,'Waiting to read…');refreshRead();
@@ -443,7 +478,8 @@ function readBill(f,ctx){
       const blob=await fetch(furl(f.id)).then(r=>r.blob());
       const {data}=await w.recognize(blob);
       const text=(data.text||'').replace(/\n{3,}/g,'\n\n').trim();
-      f.ocr={text,nums:amounts(text),conf:Math.round(data.confidence||0),at:Date.now()};
+      f.ocr={text,nums:amounts(text),conf:Math.round(data.confidence||0),...printedAmounts(text,data.confidence),at:Date.now()};
+      fillAmounts(ctx,f.ocr.total,f.ocr.paid);
       work.delete(f.id);
       const eid=ctx?.savedId||ctx?.id;
       if(eid&&(!cur||cur!==ctx||ctx.saved)){const r=rows.get(eid);if(r&&(r.files||[]).some(x=>x.id===f.id)){const d={...r};delete d.id;d.files=r.files.map(x=>x.id===f.id?{...x,ocr:f.ocr}:x);await save(eid,d)}}
@@ -490,7 +526,8 @@ Common words: ಗಂಟೆ hours, ದಿನ day, ದಿನಕ್ಕೆ per day, 
 Re-add every subtotal and the total yourself and report any arithmetic that does not match what is written.
 If all the wording on the bill is already in English (numbers and names don't matter), set "already_english" to true, do not copy out its lines (leave every "lines" empty), and still fill in everything else. If any item is in Kannada or another language, set it to false and translate the whole bill.
 Reply with only this JSON:
-{"already_english":true or false,"date":"YYYY-MM-DD or null","vendor":"who issued it, in English, or null","sections":[{"heading":"English heading or null","lines":[{"description":"English, with quantities and rates","amount":number or null}],"subtotal":number or null}],"total":number or null,"deductions":[{"description":"English, e.g. Less (advance paid)","amount":number}],"balance":number or null,"checks":["each arithmetic mismatch or unclear item, in plain English"]}
+{"already_english":true or false,"date":"YYYY-MM-DD or null","vendor":"who issued it, in English, or null","sections":[{"heading":"English heading or null","lines":[{"description":"English, with quantities and rates","amount":number or null}],"subtotal":number or null}],"total":number or null,"deductions":[{"description":"English, e.g. Less (advance paid)","amount":number}],"balance":number or null,"paid":number or null,"checks":["each arithmetic mismatch or unclear item, in plain English"]}
+"paid" is the total money the bill shows as already paid, including advances and part payments. If it is marked fully paid, use the full total. Use null if it shows no payment; never guess, and do not count discounts or the balance still due.
 Amounts are rupees as plain numbers. Two-digit years like 26 mean 2026.`;
 const MODELS=['gemini-flash-latest','gemini-2.5-flash'];
 async function gemini(blob,key,force){
@@ -524,10 +561,10 @@ function aiRead(f,ctx){
     try{
       const blob=await fetch(furl(f.id)).then(r=>r.blob());
       const force=forceTl.has(f.id),a=await gemini(blob,key,force),eng=!force&&a.already_english===true;
-      const ai={date:a.date??null,vendor:a.vendor??null,total:num(a.total),balance:num(a.balance),eng,checks:eng?(a.checks||[]).filter(Boolean).map(String).slice(0,10):[],at:Date.now()};
+      const ai={date:a.date??null,vendor:a.vendor??null,total:num(a.total),balance:num(a.balance),paid:num(a.paid),eng,checks:eng?(a.checks||[]).filter(Boolean).map(String).slice(0,10):[],at:Date.now()};
       f.ai=ai;f.en=eng?'':aiText(a);enDraft.delete(f.id);aiWork.delete(f.id);
       if(ctx&&cur===ctx&&!ctx.saved){
-        const am=$('#f-amt');if(am&&!am.value&&ai.total>0)am.value=ai.total;
+        fillAmounts(ctx,ai.total,ai.paid);
         const n=$('#f-note');if(n&&!n.value&&a.sections?.[0]?.heading)n.value=String(a.sections.map(x=>x?.heading).filter(Boolean).join(', ')).slice(0,120);
         const d=$('#f-date');if(d&&!ctx.id&&d.value===d.defaultValue&&/^\d{4}-\d\d-\d\d$/.test(ai.date||''))d.value=ai.date;
       }
@@ -604,7 +641,7 @@ function openSettings(){
   <p class="err" id="keyMsg"></p><p class="meta" style="margin:0">The key and your records stay on this phone. Only the bill photo is sent to Google to be read and translated; on the free plan Google may use it to improve its service.</p></div>
   <div class="tl"><h4>Backup</h4><p class="meta">Your records and bill photos are saved only on this phone. Last backup: <b>${esc(ago(s.lastBackup))}</b>. Save a backup file regularly and keep it in Google Drive or send it to yourself on WhatsApp, so nothing is lost if the phone is lost or changed.</p>
   <div class="sbtns"><button type="button" class="btn" id="bkShare">Save backup</button><label class="btn ghostb" style="display:inline-flex;align-items:center;justify-content:center;cursor:pointer">Restore from backup<input type="file" id="restoreFile" accept=".json,application/json" hidden></label></div><p class="err" id="bkMsg"></p></div>
-  <p class="note" style="margin:0 0 8px">App version 5 (English bills are not translated). If you don’t see a “Translate with Google Lens” button on bills, close the app fully and open it again with internet.</p><form id="sfrm"><label class="fl" for="s-name">Land project name</label><input id="s-name" value="${esc(s.name||'Mangalore land')}">
+  <p class="note" style="margin:0 0 8px">App version 6 (amount paid is read from the bill). If you don’t see a “Translate with Google Lens” button on bills, close the app fully and open it again with internet.</p><form id="sfrm"><label class="fl" for="s-name">Land project name</label><input id="s-name" value="${esc(s.name||'Mangalore land')}">
   <label class="fl" for="s-sal">Usual monthly salary (₹)</label><input id="s-sal" type="number" inputmode="decimal" min="0" value="${esc(s.salary??'')}"><p class="note">Filled in for you when you add salary.</p>
   <label class="fl">Expense categories and monthly limits (₹, optional)</label><div id="crows">${cats().map((c,i)=>catRow(c,i)).join('')}</div>
   <button type="button" class="filebtn" id="addCat">Add category</button><p class="err" id="ferr"></p><div class="sbtns"><button class="btn">Save settings</button></div></form>`);
@@ -682,6 +719,7 @@ document.addEventListener('click',e=>{
   if(t.dataset.back)return openWork(t.dataset.back);
   if(t.dataset.read){const id=t.dataset.read;if(cur&&!cur.view){const f=files.find(x=>x.id===id);if(f)readBill(f,cur)}else{const {e:o,f}=fileOwner(id);if(f)readBill({...f},{id:o.id,saved:true})}return}
   if(t.dataset.lens)return lens(t.dataset.lens);
+  if(t.dataset.paid!=null){const el=$('#f-paid');if(el){el.value=t.dataset.paid;if(cur)cur.paidTouched=true;drawPaid()}return}
   if(t.dataset.force){const id=t.dataset.force;forceTl.add(id);if(!getKey())return refreshRead();t.dataset.ai=id}
   if(t.dataset.ai){const id=t.dataset.ai;if(cur&&!cur.view){const f=files.find(x=>x.id===id);if(f)aiRead(f,cur)}else{const {e:o,f}=fileOwner(id);if(f)aiRead({...f},{id:o.id,saved:true})}return}
   if(t.id==='goSet')return openSettings();

@@ -9,7 +9,7 @@ A phone app (installable web app) for:
 
 ## Privacy and storage
 All records and bill files are stored **only on the phone** (browser IndexedDB). The one exception: if automatic translation is turned on, each bill photo or PDF is sent to Google Gemini to be read.
-Use **Settings → Save backup** regularly and keep the backup file safe (Google Drive, WhatsApp to yourself). **Restore from backup** brings everything back on a new phone.
+Use **Settings → Save backup** regularly and keep the backup file safe (Google Drive, WhatsApp to yourself). **Restore** brings everything back on a new phone.
 
 ## Reading Kannada bills
 Bill photos are read on the phone with [Tesseract.js](https://github.com/naptha/tesseract.js) (Apache-2.0) using the Kannada and English models in `vendor/`. Works offline after first use. Bills already in English are not translated. "Translate to English" opens Google Translate with the text.

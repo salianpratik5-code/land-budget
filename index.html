@@ -18,6 +18,7 @@ applyTheme();
 // Hide everything from the first moment when app lock is on
 try{if(localStorage.getItem('lock'))document.documentElement.classList.add('locked')}catch{}
 </script>
+<script src="lang.js?v=13"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png?v=10">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=10">
@@ -207,6 +208,12 @@ dialog.full[open]{display:grid;grid-template-rows:auto minmax(0,1fr)}
 .fbody img{max-width:100%;max-height:100%;cursor:zoom-in}
 .fbody.zoom{display:block}.fbody.zoom img{max-width:none;max-height:none;width:260%;cursor:zoom-out}
 .fbody p{padding:24px;text-align:center}.fbody a{color:#6cb4ff;font-weight:600}
+/* Kannada and Hindi letters need more room */
+html:not([lang=en]) :is(body,h1,h2,h3,b,p,span,button){letter-spacing:0}
+html:not([lang=en]) :is(h1,h2,h3,h4,.big){line-height:1.35}
+html:not([lang=en]) .tabs a{font-size:10.5px}
+html:not([lang=en]) .h2row{flex-wrap:wrap;gap:0 12px}
+html:not([lang=en]) .keys button.t{font-size:14px;line-height:1.2}
 /* App lock */
 html.locked body>*:not(#lock){visibility:hidden}
 dialog.lock{border:0;padding:0;margin:0;width:100vw;height:100dvh;max-width:none;max-height:none;background:var(--bg);color:var(--ink)}
@@ -316,15 +323,17 @@ dialog.lock[open]{display:grid;place-items:center;overflow:auto}
 <script>
 {
 const $=s=>document.querySelector(s);
+const T=Lang.tr; // the app's own words in the chosen language
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const inr=n=>(n<0?'−':'')+'₹'+Math.round(Math.abs(n||0)).toLocaleString('en-IN');
 const pad=n=>String(n).padStart(2,'0');
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
 const pd=s=>{const [y,m,d]=String(s||'').split('-').map(Number);return new Date(y||1970,(m||1)-1,d||1)};
-const fmtD=s=>pd(s).toLocaleDateString('en-IN',{day:'numeric',month:'short'});
-const fmtY=s=>pd(s).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'});
-const monName=ym=>pd(ym+'-01').toLocaleDateString('en-IN',{month:'long',year:'numeric'});
-const monShort=ym=>pd(ym+'-01').toLocaleDateString('en-IN',{month:'short',year:'2-digit'});
+const mon=(d,m)=>d.toLocaleDateString(Lang.loc,{month:m});
+const fmtD=s=>pd(s).getDate()+' '+mon(pd(s),'short'); // day first in every language
+const fmtY=s=>fmtD(s)+' '+pd(s).getFullYear();
+const monName=ym=>pd(ym+'-01').toLocaleDateString(Lang.loc,{month:'long',year:'numeric'});
+const monShort=ym=>pd(ym+'-01').toLocaleDateString(Lang.loc,{month:'short',year:'2-digit'});
 const addM=(ym,k)=>{const d=pd(ym+'-01');d.setMonth(d.getMonth()+k);return d.getFullYear()+'-'+pad(d.getMonth()+1)};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 
@@ -390,7 +399,7 @@ function renderLand(){
     :`<div class="empty"><b>No works yet</b>Add each job on the land, like a compound wall, borewell or fencing. Then add its bills and the advances you pay.<div class="acts"><button class="btn" data-add="work">Add your first work</button></div></div>`;
   const every=[...all('bill'),...all('pay')].sort(byDate),wm=new Map(works().map(w=>[w.id,w])),wn=new Map([...wm].map(([k,w])=>[k,w.name]));
   const q=$('#lq').value.trim().toLowerCase(),words=q.split(/\s+/).filter(Boolean);$('#lq').hidden=!every.length;
-  const hay=e=>[wn.get(e.work)||'Unassigned',wm.get(e.work)?.who,e.t==='bill'?'bill':e.kind,e.note,e.mode,e.amt,inr(e.amt),e.paid,e.paid?inr(e.paid):'',e.date,fmtY(e.date),...(e.files||[]).flatMap(f=>[f.ai?.vendor,f.en,f.ocr?.conf>=80?f.ocr.text:''])].join(' ').toLowerCase();
+  const hay=e=>[T(e.t==='bill'?'Bill':e.kind||''),T(e.mode||''),wn.get(e.work)||'Unassigned',wm.get(e.work)?.who,e.t==='bill'?'bill':e.kind,e.note,e.mode,e.amt,inr(e.amt),e.paid,e.paid?inr(e.paid):'',e.date,fmtY(e.date),...(e.files||[]).flatMap(f=>[f.ai?.vendor,f.en,f.ocr?.conf>=80?f.ocr.text:''])].join(' ').toLowerCase();
   const ents=words.length?every.filter(e=>{const h=hay(e);return words.every(w=>h.includes(w))}):every;
   const shown=showAll||q?ents:ents.slice(0,25);
   const sum=k=>ents.reduce((a,e)=>a+(k==='b'?(e.t==='bill'?+e.amt||0:0):(e.t==='bill'?+e.paid||0:+e.amt||0)),0);
@@ -434,15 +443,15 @@ function dayBudget(){
 }
 function renderHome(){
   const c=landCalc(),m=today().slice(0,7),d=monthData(m),db=dayBudget(),up=upcoming();
-  $('#homeDate').textContent=pd(today()).toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long'});
+  $('#homeDate').textContent=pd(today()).toLocaleDateString(Lang.loc,{weekday:'long'})+', '+pd(today()).getDate()+' '+mon(pd(today()),'long');
   const owe=c.list.filter(x=>x.bal>0).sort((a,b)=>b.bal-a.bal);
   $('#tiles').innerHTML=`<a class="tile" href="#land">${ico('land')}<span class="t">Land to pay</span><b>${inr(c.due)}</b><small>${owe.length?`on ${owe.length} work${owe.length>1?'s':''}`:'Nothing due'}</small></a><a class="tile" href="#budget">${ico('exp')}<span class="t">${d.si-d.se<0?'Overspent':'Left to spend'}</span><b>${inr(Math.abs(d.si-d.se))}</b><small>${db?`about ${inr(db.per)} a day`:'Add your salary'}</small></a>`;
-  const T=owe.slice(0,4).map(x=>`<button class="item" data-w="${esc(x.w.id)}">${avatar(x.w.who||x.w.name)}<span><b>Pay ${esc(x.w.who||x.w.name)}</b><small>${esc(x.w.who?x.w.name:'Balance on bills')}</small></span><span class="amt due">${inr(x.bal)}</span></button>`);
-  if(owe.length>4)T.push(`<a class="item plain" href="#land"><span><b>${owe.length-4} more to pay</b></span><span class="amt">See all</span></a>`);
-  for(const x of c.list)if(+x.w.est&&x.billed>+x.w.est)T.push(`<button class="item" data-w="${esc(x.w.id)}">${ico('warn')}<span><b>${esc(x.w.name)} is over its estimate</b><small>Billed ${inr(x.billed)}, estimate ${inr(x.w.est)}</small></span><span class="amt due">+${inr(x.billed-x.w.est)}</span></button>`);
-  for(const k of cats()){const lim=+k.lim||0,a=d.exp.filter(e=>(e.cat||'Other')===k.n).reduce((t,e)=>t+(+e.amt||0),0);if(lim&&a>lim)T.push(`<a class="item" href="#budget">${ico(k.n)}<span><b>${esc(k.n)} is over its limit</b><small>${inr(a)} spent, limit ${inr(lim)}</small></span><span class="amt due">+${inr(a-lim)}</span></a>`)}
+  const todo=owe.slice(0,4).map(x=>`<button class="item" data-w="${esc(x.w.id)}">${avatar(x.w.who||x.w.name)}<span><b>Pay ${esc(x.w.who||x.w.name)}</b><small>${esc(x.w.who?x.w.name:'Balance on bills')}</small></span><span class="amt due">${inr(x.bal)}</span></button>`);
+  if(owe.length>4)todo.push(`<a class="item plain" href="#land"><span><b>${owe.length-4} more to pay</b></span><span class="amt">See all</span></a>`);
+  for(const x of c.list)if(+x.w.est&&x.billed>+x.w.est)todo.push(`<button class="item" data-w="${esc(x.w.id)}">${ico('warn')}<span><b>${esc(x.w.name)} is over its estimate</b><small>Billed ${inr(x.billed)}, estimate ${inr(x.w.est)}</small></span><span class="amt due">+${inr(x.billed-x.w.est)}</span></button>`);
+  for(const k of cats()){const lim=+k.lim||0,a=d.exp.filter(e=>(e.cat||'Other')===k.n).reduce((t,e)=>t+(+e.amt||0),0);if(lim&&a>lim)todo.push(`<a class="item" href="#budget">${ico(k.n)}<span><b>${esc(k.n)} is over its limit</b><small>${inr(a)} spent, limit ${inr(lim)}</small></span><span class="amt due">+${inr(a-lim)}</span></a>`)}
   const any=rows.size>(rows.has('settings')?1:0);
-  $('#todo').innerHTML=T.join('')||(any?'<p class="note">Nothing needs attention. You’re all caught up.</p>':'<div class="empty"><b>Welcome</b>Tap the + button below to scan your first bill, add a work on your land, or add your salary.</div>');
+  $('#todo').innerHTML=todo.join('')||(any?'<p class="note">Nothing needs attention. You’re all caught up.</p>':'<div class="empty"><b>Welcome</b>Tap the + button below to scan your first bill, add a work on your land, or add your salary.</div>');
   $('#comingBox').hidden=!up.length;
   $('#coming').innerHTML=up.map(u=>`<div class="item">${ico(u.e.cat)}<span><b>${esc(u.e.note||u.e.cat)}</b><small>${inr(u.e.amt)}, usually ${esc(fmtD(u.due))}</small></span><button class="btn" data-again="${esc(u.e.id)}">Add</button></div>`).join('');
   const wn=new Map(works().map(w=>[w.id,w.name])),rec=[...rows.values()].filter(r=>['bill','pay','inc','exp'].includes(r.t)).sort((a,b)=>byDate(a,b)).slice(0,6);
@@ -479,7 +488,7 @@ function renderBudget(){
   $('#cats').innerHTML=used.length?used.map(c=>{const over=c.lim&&c.amt>c.lim;return `<div class="cat"><span>${esc(c.n)}</span><em class="${over?'over':''}">${inr(c.amt)}${c.lim?' of '+inr(c.lim):''}${over?' · over by '+inr(c.amt-c.lim):''}</em><div class="bar">${c.lim?`<s style="width:${c.lim/mx*100}%"></s>`:''}<i class="${over?'over':''}" style="width:${c.amt/mx*100}%"></i></div></div>`}).join('')
     :`<div class="empty"><b>Nothing spent in ${esc(monName(ym))} yet</b>Add your salary for the month, then each expense as you spend. You can set a monthly limit for any category in settings.</div>`;
   const q=$('#q').value.trim().toLowerCase();
-  const list=[...d.inc,...d.exp].filter(r=>!q||[r.note,r.cat,r.src,r.mode].join(' ').toLowerCase().includes(q)).sort(byDate);
+  const list=[...d.inc,...d.exp].filter(r=>!q||[r.note,r.cat,r.src,r.mode,T(r.cat||''),T(r.src||''),T(r.mode||'')].join(' ').toLowerCase().includes(q)).sort(byDate);
   let html='',cd='';
   for(const r of list){
     if(r.date!==cd){cd=r.date;const tot=list.filter(x=>x.date===cd&&x.t==='exp').reduce((a,x)=>a+(+x.amt||0),0);html+=`<div class="day"><span>${esc(fmtY(cd))}</span><span>${tot?'spent '+inr(tot):''}</span></div>`}
@@ -507,9 +516,9 @@ function render(){
 
 /* ---------- Routing ---------- */
 function route(){
-  const T={home:'Home',land:'Land',budget:'Budget',reports:'Reports'},h=location.hash.slice(1),v=T[h]?h:'home';
-  for(const k in T){$('#v-'+k).hidden=k!==v;const a=$('#t-'+k);a.classList.toggle('on',k===v);k===v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')}
-  $('#appTitle').textContent=$('#barTitle').textContent=T[v];scrollTo(0,0);
+  const V={home:'Home',land:'Land',budget:'Budget',reports:'Reports'},h=location.hash.slice(1),v=V[h]?h:'home';
+  for(const k in V){$('#v-'+k).hidden=k!==v;const a=$('#t-'+k);a.classList.toggle('on',k===v);k===v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')}
+  $('#appTitle').textContent=$('#barTitle').textContent=V[v];scrollTo(0,0);
 }
 addEventListener('hashchange',route);route();
 addEventListener('scroll',()=>$('#top').classList.toggle('on',scrollY>36),{passive:true});
@@ -590,7 +599,7 @@ async function addFiles(list){
 // True while a bill is still being read and an amount it could fill in is empty.
 const reading=f=>aiWork.get(f.id)==='busy'||(work.has(f.id)&&work.get(f.id)!=='err');
 const waitingFor=()=>(cur.kind==='bill'||cur.kind==='pay')&&files.some(reading)&&(!$('#f-amt').value||(cur.kind==='bill'&&!cur.id&&!cur.paidTouched&&!$('#f-paid').value));
-function resetAsk(){if(!cur||cur.view||cur.saved)return;const b=$('#saveBtn');if(b&&!b.disabled&&b.textContent==='Save anyway'){b.textContent='Save';$('#ferr').textContent='';cur.ask=null;cur.dupOk=null}}
+function resetAsk(){if(!cur||cur.view||cur.saved)return;const b=$('#saveBtn');if(b&&!b.disabled&&(cur.ask||cur.dupOk)){b.textContent='Save';$('#ferr').textContent='';cur.ask=null;cur.dupOk=null}}
 async function submit(){
   const {kind,id}=cur,F=FORMS[kind],r=id?rows.get(id):null,d={...(r||{})};delete d.id;d.t=kind;
   const err=m=>{$('#ferr').textContent=m};
@@ -605,7 +614,7 @@ async function submit(){
   }
   if(kind==='bill'){
     const key=[d.work,d.date,d.amt].join('|'),same=all('bill').find(b=>b.id!==id&&b.work===d.work&&b.date===d.date&&+b.amt===d.amt);
-    if(same&&cur.dupOk!==key){cur.dupOk=key;$('#saveBtn').textContent='Save anyway';return err(`This may be a bill you already added: ${inr(same.amt)} on ${fmtY(same.date)}${same.note?', '+same.note:''}. To add it again, tap Save anyway.`)}
+    if(same&&cur.dupOk!==key){cur.dupOk=key;$('#saveBtn').textContent='Save anyway';return err(`This may be a bill you already added: ${inr(same.amt)} on ${fmtY(same.date)}${same.note?' ('+same.note+')':''}. To add it again, tap Save anyway.`)}
   }
   d.upd=Date.now();if(!r)d.created=Date.now();
   const nid=id||uid(),btn=$('#saveBtn');btn.disabled=true;btn.textContent='Saving…';
@@ -826,18 +835,18 @@ function openWork(id){
 function statementText(id){
   const x=landCalc().list.find(v=>v.w.id===id);if(!x)return '';
   const old=t=>all(t).filter(e=>e.work===id).sort(byDate).reverse(),bills=old('bill');
-  const pays=[...old('pay').map(e=>({date:e.date,amt:+e.amt||0,what:[e.kind==='Advance'?'Advance':'Payment',e.mode].filter(Boolean).join(', ')})),...bills.filter(e=>+e.paid).map(e=>({date:e.date,amt:+e.paid,what:'Paid on bill'}))].sort((a,b)=>String(a.date).localeCompare(String(b.date)));
-  const L=[`*${x.w.name}*`];if(x.w.who)L.push(x.w.who);L.push('Statement as on '+fmtY(today()),'','*Bills*');
-  for(const e of bills)L.push(`${fmtY(e.date)}: ${e.note?e.note+' ':''}${inr(e.amt)}`);if(!bills.length)L.push('None');
-  L.push('Total billed: '+inr(x.billed),'','*Payments*');
-  for(const e of pays)L.push(`${fmtY(e.date)}: ${e.what} ${inr(e.amt)}`);if(!pays.length)L.push('None');
-  L.push('Total paid: '+inr(x.paid),'',x.bal<0?`*Advance held: ${inr(-x.bal)}*`:`*Balance to pay: ${inr(x.bal)}*`);
+  const pays=[...old('pay').map(e=>({date:e.date,amt:+e.amt||0,what:[e.kind==='Advance'?'Advance':'Payment',e.mode].filter(Boolean).map(x=>T(x)).join(', ')})),...bills.filter(e=>+e.paid).map(e=>({date:e.date,amt:+e.paid,what:T('Paid on bill')}))].sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+  const L=[`*${x.w.name}*`];if(x.w.who)L.push(x.w.who);L.push(T('Statement as on '+fmtY(today())),'',`*${T('Bills')}*`);
+  for(const e of bills)L.push(`${fmtY(e.date)}: ${e.note?e.note+' ':''}${inr(e.amt)}`);if(!bills.length)L.push(T('None'));
+  L.push(T('Total billed: '+inr(x.billed)),'',`*${T('Payments')}*`);
+  for(const e of pays)L.push(`${fmtY(e.date)}: ${e.what} ${inr(e.amt)}`);if(!pays.length)L.push(T('None'));
+  L.push(T('Total paid: '+inr(x.paid)),'',x.bal<0?`*${T('Advance held: '+inr(-x.bal))}*`:`*${T('Balance to pay: '+inr(x.bal))}*`);
   return L.join('\n');
 }
 function personText(k){
   const g=people().find(x=>x.k===k);if(!g)return '';
   const t=g.list.filter(x=>x.n).map(x=>statementText(x.w.id));
-  return t.join('\n\n')+(t.length>1?`\n\n*Overall: ${g.bal<0?'advance held':'balance to pay'} ${inr(Math.abs(g.bal))}*`:'');
+  return t.join('\n\n')+(t.length>1?`\n\n*${T(`Overall: ${g.bal<0?'advance held':'balance to pay'} ${inr(Math.abs(g.bal))}`)}*`:'');
 }
 function openStatement(id,person){
   cur={view:'stmt',id};
@@ -958,7 +967,7 @@ async function startLock(){
     openSheet('Save your recovery code',`<div class="tl" style="margin-top:0"><p style="margin:0">If you forget your PIN, this code opens the app. Keep it somewhere other than this app.</p><div class="code">${newLock.code}</div><div class="sbtns"><button type="button" class="btn ghostb" id="codeShare">Share</button><button type="button" class="btn ghostb" id="codeCopy">Copy</button></div></div><p class="err" id="codeMsg"></p><div class="sbtns"><button type="button" class="btn" id="codeOk">I’ve saved it. Turn on app lock</button></div>`);
   });
 }
-const codeText=()=>'Land and budget app recovery code: '+newLock.code;
+const codeText=()=>T('Land and budget app recovery code: '+newLock.code);
 function codeOk(){try{store.set('lock',newLock.lock);store.del('lockTry');newLock=null;openSettings('App lock is on.')}catch{$('#codeMsg').textContent='This browser can’t save the PIN, so app lock is still off.'}}
 /* Fingerprint or face, checked by the phone itself */
 const bioReady=async()=>{try{return !!await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()}catch{return false}};
@@ -990,7 +999,8 @@ function openSettings(msg){
   const s=settings();cur={view:'set'};
   const k=getKey();
   let th='';try{th=localStorage.getItem('theme')||''}catch{}
-  openSheet('Settings and backup',`<div class="tl" style="margin-top:0"><h4>Appearance</h4><div class="seg" role="group" aria-label="Appearance" style="margin:10px 0 8px">${[['','Automatic'],['light','Light'],['dark','Dark']].map(([v,l])=>`<button type="button" data-look="${v}" aria-pressed="${v===th}">${l}</button>`).join('')}</div><p class="meta" style="margin:0">Automatic matches your phone’s setting.</p></div>${lockCard(typeof msg==='string'?msg:'')}
+  openSheet('Settings and backup',`<div class="tl" style="margin-top:0"><h4>Appearance</h4><div class="seg" role="group" aria-label="Appearance" style="margin:10px 0 8px">${[['','Automatic'],['light','Light'],['dark','Dark']].map(([v,l])=>`<button type="button" data-look="${v}" aria-pressed="${v===th}">${l}</button>`).join('')}</div><p class="meta" style="margin:0">Automatic matches your phone’s setting.</p></div>
+  <div class="tl"><h4 data-raw>Language · ಭಾಷೆ · भाषा</h4><div class="seg" data-raw role="group" aria-label="Language" style="margin:10px 0 8px">${[['en','English'],['kn','ಕನ್ನಡ'],['hi','हिन्दी']].map(([v,l])=>`<button type="button" lang="${v}" data-lang="${v}" aria-pressed="${v===Lang.id}">${l}</button>`).join('')}</div><p class="meta" style="margin:0">Your bills and notes stay as you typed them.</p></div>${lockCard(typeof msg==='string'?msg:'')}
   <div class="tl"><h4>Automatic bill translation</h4>
   ${k?`<p class="meta">On. Every bill photo or PDF you attach is read by Google Gemini (needs internet) and translated if it is not already in English.</p><div class="sbtns"><button type="button" class="btn ghostb" id="keyDel">Turn off</button></div>`
   :`<p class="meta">Reads handwritten Kannada bills and translates them to English by itself. It uses Google’s free Gemini service, so you need a free key from your Google account (one time):</p>
@@ -999,7 +1009,7 @@ function openSettings(msg){
   <p class="err" id="keyMsg"></p><p class="meta" style="margin:0">The key and your records stay on this phone. Only the bill photo or PDF is sent to Google to be read and translated; on the free plan Google may use it to improve its service.</p></div>
   <div class="tl"><h4>Backup</h4><p class="meta">Your records and bill photos are saved only on this phone. Last backup: <b>${esc(ago(s.lastBackup))}</b>. Save a backup file regularly and keep it in Google Drive or send it to yourself on WhatsApp, so nothing is lost if the phone is lost or changed.</p>
   <div class="sbtns"><button type="button" class="btn" id="bkShare">Save backup</button><label class="btn ghostb" style="display:inline-flex;align-items:center;justify-content:center;cursor:pointer">Restore<input type="file" id="restoreFile" accept=".json,application/json" hidden></label></div><p class="err" id="bkMsg"></p></div>
-  <p class="note" style="margin:0 0 8px">App version 12 (app lock). If you don’t see a “Translate with Google Lens” button on bills, close the app fully and open it again with internet.</p><form id="sfrm"><label class="fl" for="s-name">Land project name</label><input id="s-name" value="${esc(s.name||'Mangalore land')}">
+  <p class="note" style="margin:0 0 8px">App version 13</p><form id="sfrm"><label class="fl" for="s-name">Land project name</label><input id="s-name" value="${esc(s.name||'Mangalore land')}">
   <label class="fl" for="s-sal">Usual monthly salary (₹)</label><input id="s-sal" type="number" inputmode="decimal" min="0" value="${esc(s.salary??'')}"><p class="note">Filled in for you when you add salary.</p>
   <label class="fl">Expense categories and monthly limits (₹, optional)</label><div id="crows">${cats().map((c,i)=>catRow(c,i)).join('')}</div>
   <button type="button" class="filebtn" id="addCat">Add category</button><p class="err" id="ferr"></p><div class="sbtns"><button class="btn">Save settings</button></div></form>`);
@@ -1034,7 +1044,7 @@ async function pickRestore(file){
   const m=$('#bkMsg');m.style.color='';m.textContent='Reading backup…';
   try{const d=JSON.parse(await file.text());if(d?.app!=='land-budget'||typeof d.rows!=='object')throw 0;pending=d;
     const n=Object.keys(d.rows).length,f=Object.keys(d.files||{}).length;
-    m.innerHTML=`Backup from ${esc(new Date(d.savedAt).toLocaleString('en-IN'))} with ${n} records and ${f} files. Entries in the backup replace the same entries on this phone; anything else stays. <button type="button" class="btn" id="doRestore" style="margin-top:8px;width:100%">Restore now</button>`;
+    m.innerHTML=`Backup from ${esc(new Date(d.savedAt).toLocaleString(Lang.loc))} with ${n} records and ${f} files. Entries in the backup replace the same entries on this phone; anything else stays. <button type="button" class="btn" id="doRestore" style="margin-top:8px;width:100%">Restore now</button>`;
   }catch{pending=null;m.textContent='That file isn’t a backup from this app.'}
 }
 async function doRestore(){
@@ -1054,7 +1064,7 @@ async function saveKey(){
 }
 function backupNudge(){
   const s=settings(),n=rows.size-(rows.has('settings')?1:0);
-  if(n>=5&&(!s.lastBackup||Date.now()-s.lastBackup>30*864e5))status(`It’s been ${s.lastBackup?'over a month':'a while'} since your last backup. <button class="link" id="nudge" style="min-height:0;color:inherit;text-decoration:underline">Save a backup</button>`,true);
+  if(n>=5&&(!s.lastBackup||Date.now()-s.lastBackup>30*864e5))status(`It’s been ${s.lastBackup?'over a month':'a while'} since your last backup. <br><button class="link" id="nudge" style="min-height:0;color:inherit;text-decoration:underline">Save a backup</button>`,true);
   else if($('#nudge'))status('');
 }
 
@@ -1072,6 +1082,7 @@ document.addEventListener('click',e=>{
   if(t.matches('[data-close]'))return closeSheet();
   if(t.dataset.add)return openForm(t.dataset.add,null,t.dataset.pw?{work:t.dataset.pw}:null);
   if(t.dataset.look!=null){try{t.dataset.look?localStorage.setItem('theme',t.dataset.look):localStorage.removeItem('theme')}catch{}applyTheme();for(const b of t.parentElement.children)b.setAttribute('aria-pressed',b===t);return}
+  if(t.dataset.lang){Lang.set(t.dataset.lang);render();for(const b of t.parentElement.children)b.setAttribute('aria-pressed',b===t);return}
   if(t.id==='lockOn')return startLock();
   if(t.id==='lockOff')return showLock('off',()=>{store.del('lock');openSettings('App lock is off.')});
   if(t.id==='bioBtn'){const L=store.get('lock');if(!L?.cred)return bioOn();delete L.cred;store.set('lock',L);return openSettings('Only your PIN opens the app now.')}

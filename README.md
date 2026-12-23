@@ -11,6 +11,8 @@ A phone app (installable web app) for:
 All records and bill files are stored **only on the phone** (browser IndexedDB). The one exception: if automatic translation is turned on, each bill photo or PDF is sent to Google Gemini to be read.
 Use **Settings → Save backup** regularly and keep the backup file safe (Google Drive, WhatsApp to yourself). **Restore** brings everything back on a new phone.
 
+**Language** (Settings): English, Kannada or Hindi. Phrases live in `lang.js`; add a row there for any new text, and bump its `?v=` in `index.html` and `sw.js`.
+
 **App lock** (Settings) asks for a PIN, or fingerprint/face where the phone supports it. It keeps casual eyes out; records and backup files are not encrypted.
 
 ## Reading Kannada bills

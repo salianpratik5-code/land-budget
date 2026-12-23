@@ -76,7 +76,7 @@ function tr(s){
   return o==null?s:m[1]+o+m[3];
 }
 /* Keep the page in the chosen language as it is drawn */
-const done=new WeakMap(),ATT=['placeholder','aria-label'];
+const done=new WeakMap(),ATT=['placeholder','aria-label','alt'];
 const skip=n=>{const p=n.parentElement;return !p||p.closest('script,style,textarea,pre,.code,[data-raw]')};
 function text(n){
   if(skip(n))return;const k=done.get(n),en=k&&k.out===n.data?k.en:n.data,out=tr(en);

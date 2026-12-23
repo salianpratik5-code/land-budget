@@ -15,6 +15,8 @@ function applyTheme(){
   for(const m of document.querySelectorAll('meta[name=theme-color]'))m.content=(t||(m.media.includes('dark')?'dark':'light'))==='dark'?'#000000':'#f2f2f7';
 }
 applyTheme();
+// Hide everything from the first moment when app lock is on
+try{if(localStorage.getItem('lock'))document.documentElement.classList.add('locked')}catch{}
 </script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png?v=10">
@@ -205,6 +207,24 @@ dialog.full[open]{display:grid;grid-template-rows:auto minmax(0,1fr)}
 .fbody img{max-width:100%;max-height:100%;cursor:zoom-in}
 .fbody.zoom{display:block}.fbody.zoom img{max-width:none;max-height:none;width:260%;cursor:zoom-out}
 .fbody p{padding:24px;text-align:center}.fbody a{color:#6cb4ff;font-weight:600}
+/* App lock */
+html.locked body>*:not(#lock){visibility:hidden}
+dialog.lock{border:0;padding:0;margin:0;width:100vw;height:100dvh;max-width:none;max-height:none;background:var(--bg);color:var(--ink)}
+dialog.lock[open]{display:grid;place-items:center;overflow:auto}
+.lbox{width:min(300px,100%);padding:20px 0;text-align:center}
+.lbox>img{width:64px;height:64px;border-radius:15px;margin-bottom:14px}
+.lbox h2{margin:0 0 4px;font-size:22px}
+.lbox p{margin:0;min-height:44px;font-size:15px;color:var(--mut)}.lbox p.bad{color:var(--red)}
+.dots{display:flex;justify-content:center;gap:22px;margin:8px 0 26px}
+.dots i{width:14px;height:14px;border-radius:50%;border:1.5px solid var(--ink)}.dots i.on{background:var(--ink)}
+.keys{display:grid;grid-template-columns:repeat(3,76px);gap:14px 26px;justify-content:center}
+.keys button{width:76px;height:76px;border:0;border-radius:50%;background:var(--fill);font-size:32px;padding:0;touch-action:manipulation}
+.keys button.t{background:none;font-size:16px;font-weight:500;color:var(--g2)}
+.lbox input{width:100%;min-height:50px;border:0;border-radius:14px;background:var(--card);text-align:center;font-size:22px;margin:4px 0 12px}
+.lbox .btn{width:100%;min-height:50px}
+.code{font-size:34px;font-weight:700;text-align:center;letter-spacing:.04em;font-variant-numeric:tabular-nums;margin:10px 0}
+@media(prefers-reduced-motion:no-preference){.dots.no{animation:no .35s}}@keyframes no{25%{transform:translateX(-10px)}75%{transform:translateX(10px)}}
+@media(max-height:640px){.keys button{height:60px;border-radius:30px}.keys{gap:10px 26px}.dots{margin-bottom:16px}.lbox>img{display:none}}
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom,0px));background:#2c2c2ef2;color:#fff;padding:4px 8px 4px 18px;border-radius:99px;display:flex;gap:10px;align-items:center;z-index:20;box-shadow:0 6px 24px #0003;max-width:calc(100% - 32px);font-size:15px}
 #toast button{background:none;border:0;color:#6cb4ff;font-weight:600;min-height:44px;padding:0 10px}
 .note{font-size:14px;color:var(--mut)}
@@ -290,6 +310,7 @@ dialog.full[open]{display:grid;grid-template-rows:auto minmax(0,1fr)}
 </nav>
 <dialog class="sheet" id="sheet"><div class="sh"><h3 id="shTitle"></h3><button class="icon" data-close aria-label="Close"><span>✕</span></button></div><div class="sb" id="sb"></div></dialog>
 <dialog class="full" id="full" aria-label="Bill or receipt"><div class="fbar"><button id="fullX">Done</button><button id="fullShare">Share or save</button></div><div class="fbody" id="fullBody"></div></dialog>
+<dialog class="lock" id="lock" aria-label="App lock"></dialog>
 <div id="toast" hidden><span id="toastMsg"></span><button id="toastUndo">Undo</button></div>
 
 <script>
@@ -860,15 +881,116 @@ async function shareFull(){
   const a=document.createElement('a');a.href=furl(id);a.download=file.name;a.click();
 }
 
+/* ---------- App lock ---------- */
+// Keeps other people who pick up the phone out of the app. Records are not encrypted.
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){localStorage.setItem(k,JSON.stringify(v))},del(k){try{localStorage.removeItem(k)}catch{}}};
+const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join(''),unhex=h=>new Uint8Array(h.match(/../g).map(x=>parseInt(x,16)));
+async function pinHash(text,salt){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(text),'PBKDF2',false,['deriveBits']);return hex(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:unhex(salt),iterations:150000},k,256))}
+let lk=null,lkTimer=null,hiddenAt=0;
+const LOCK_AFTER=60000;
+const waitLeft=()=>Math.max(0,Math.ceil(((store.get('lockTry')?.until||0)-Date.now())/1000));
+function failTry(){const n=(store.get('lockTry')?.n||0)+1;try{store.set('lockTry',{n,until:n>=5?Date.now()+Math.min(300,30*2**(n-5))*1000:0})}catch{}}
+function showLock(mode,done){
+  lk={mode,done,pin:'',msg:'',bad:false,busy:false};
+  if(mode==='unlock')document.documentElement.classList.add('locked');
+  drawLock();const d=$('#lock');if(!d.open)d.showModal();
+}
+function hideLock(){lk=null;clearTimeout(lkTimer);document.documentElement.classList.remove('locked');$('#lock').close();$('#lock').innerHTML=''}
+const LT={unlock:['Enter PIN',''],off:['Enter PIN','To turn off app lock'],set:['Choose a PIN','4 digits you will remember'],again:['Enter it again','To make sure it’s right'],recover:['Recovery code','Enter the 8 digits you saved when you turned on app lock.']};
+function drawLock(){
+  if(!lk)return;clearTimeout(lkTimer);
+  const [h,sub]=LT[lk.mode],w=['unlock','off','recover'].includes(lk.mode)?waitLeft():0,L=store.get('lock');
+  const msg=w?`Too many tries. Wait ${w>=60?Math.ceil(w/60)+' min':w+' seconds'}.`:lk.msg||sub;
+  if(lk.mode==='recover'){
+    const v=$('#recIn')?.value||'';
+    $('#lock').innerHTML=`<form class="lbox" id="recForm"><h2>${h}</h2><p class="${w||lk.bad?'bad':''}" role="status">${esc(msg)}</p><input id="recIn" inputmode="numeric" autocomplete="off" aria-label="Recovery code" value="${esc(v)}"><button class="btn" ${w?'disabled':''}>Unlock and turn off PIN</button><button type="button" class="link" data-k="back">Back</button></form>`;
+  }else{
+    const key=k=>`<button type="button" data-k="${k}" ${w?'disabled':''}>${k}</button>`;
+    $('#lock').innerHTML=`<div class="lbox"><img src="icons/icon-192.png?v=10" alt=""><h2>${h}</h2><p class="${w||lk.bad?'bad':''}" role="status">${esc(msg)}</p><div class="dots ${lk.bad?'no':''}" aria-label="${lk.pin.length} of 4 digits entered">${[0,1,2,3].map(i=>`<i class="${i<lk.pin.length?'on':''}"></i>`).join('')}</div><div class="keys">${[1,2,3,4,5,6,7,8,9].map(key).join('')}${lk.mode==='unlock'?(L?.cred?'<button type="button" class="t" data-k="bio">Finger or face</button>':'<span></span>'):'<button type="button" class="t" data-k="cancel">Cancel</button>'}${key(0)}<button type="button" class="t" data-k="del">Delete</button></div>${lk.mode==='unlock'?'<button type="button" class="link" data-k="forgot" style="margin-top:14px">Forgot PIN?</button>':''}</div>`;
+  }
+  if(w)lkTimer=setTimeout(drawLock,1000);
+}
+async function pinDone(){
+  const me=lk,pin=me.pin;me.busy=true;
+  if(me.mode==='set'){me.first=pin;Object.assign(me,{mode:'again',pin:'',msg:'',bad:false,busy:false});return drawLock()}
+  if(me.mode==='again'){
+    if(pin!==me.first){Object.assign(me,{mode:'set',pin:'',msg:'The PINs didn’t match. Choose again.',bad:true,busy:false});return drawLock()}
+    hideLock();return me.done(pin);
+  }
+  const L=store.get('lock');let ok=false;
+  try{ok=!!L&&await pinHash(pin,L.salt)===L.pin}catch{}
+  if(lk!==me)return;
+  if(ok){store.del('lockTry');hideLock();return me.done?.()}
+  failTry();Object.assign(me,{pin:'',msg:'Wrong PIN. Try again.',bad:true,busy:false});drawLock();
+}
+function lockKey(k){
+  if(!lk||lk.busy)return;
+  if(k==='cancel')return hideLock();
+  if(k==='forgot'){Object.assign(lk,{mode:'recover',pin:'',msg:'',bad:false});return drawLock()}
+  if(k==='back'){Object.assign(lk,{mode:'unlock',msg:'',bad:false});return drawLock()}
+  if(k==='bio')return bioUnlock();
+  if(lk.mode==='recover'||(lk.mode!=='set'&&lk.mode!=='again'&&waitLeft()))return;
+  if(k==='del')lk.pin=lk.pin.slice(0,-1);else if(/^\d$/.test(k)&&lk.pin.length<4){lk.pin+=k;lk.bad=false;lk.msg=''}else return;
+  drawLock();if(lk.pin.length===4)pinDone();
+}
+$('#lock').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b)lockKey(b.dataset.k)});
+$('#lock').addEventListener('keydown',e=>{if(lk&&lk.mode!=='recover'){if(/^\d$/.test(e.key))lockKey(e.key);else if(e.key==='Backspace')lockKey('del')}});
+$('#lock').addEventListener('cancel',e=>{e.preventDefault();if(lk&&(lk.mode==='set'||lk.mode==='again'||lk.mode==='off'))hideLock()});
+$('#lock').addEventListener('close',()=>{if(lk)$('#lock').showModal()}); // the phone's back button must not get past it
+$('#lock').addEventListener('submit',async e=>{
+  e.preventDefault();const me=lk;if(!me||me.busy||waitLeft())return;const L=store.get('lock'),c=$('#recIn').value.replace(/\D/g,'');
+  if(c.length!==8){Object.assign(me,{msg:'The code has 8 digits.',bad:true});return drawLock()}
+  me.busy=true;let ok=false;try{ok=await pinHash(c,L.salt)===L.rec}catch{}
+  if(ok){store.del('lock');store.del('lockTry');hideLock();return openSettings('App lock is off. You can choose a new PIN here.')}
+  failTry();Object.assign(me,{msg:'That code isn’t right.',bad:true,busy:false});drawLock();
+});
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){hiddenAt=Date.now();return}
+  if(hiddenAt&&Date.now()-hiddenAt>=LOCK_AFTER&&store.get('lock')&&!(lk&&(lk.mode==='unlock'||lk.mode==='recover')))showLock('unlock');
+  hiddenAt=0;
+});
+let newLock=null;
+async function startLock(){
+  showLock('set',async pin=>{
+    const n=crypto.getRandomValues(new Uint8Array(8)),code=[...n].map(x=>x%10).join(''),salt=hex(crypto.getRandomValues(new Uint8Array(16)));
+    newLock={lock:{salt,pin:await pinHash(pin,salt),rec:await pinHash(code,salt)},code:code.slice(0,4)+' '+code.slice(4)};
+    cur={view:'code'};
+    openSheet('Save your recovery code',`<div class="tl" style="margin-top:0"><p style="margin:0">If you forget your PIN, this code opens the app. Keep it somewhere other than this app.</p><div class="code">${newLock.code}</div><div class="sbtns"><button type="button" class="btn ghostb" id="codeShare">Share</button><button type="button" class="btn ghostb" id="codeCopy">Copy</button></div></div><p class="err" id="codeMsg"></p><div class="sbtns"><button type="button" class="btn" id="codeOk">I’ve saved it. Turn on app lock</button></div>`);
+  });
+}
+const codeText=()=>'Land and budget app recovery code: '+newLock.code;
+function codeOk(){try{store.set('lock',newLock.lock);store.del('lockTry');newLock=null;openSettings('App lock is on.')}catch{$('#codeMsg').textContent='This browser can’t save the PIN, so app lock is still off.'}}
+/* Fingerprint or face, checked by the phone itself */
+const bioReady=async()=>{try{return !!await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()}catch{return false}};
+const verified=d=>!!(new Uint8Array(d)[32]&4);
+async function bioOn(){
+  try{
+    const c=await navigator.credentials.create({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),rp:{name:'Land and budget'},user:{id:crypto.getRandomValues(new Uint8Array(16)),name:'App lock',displayName:'App lock'},pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'discouraged'},timeout:60000}});
+    store.set('lock',{...store.get('lock'),cred:hex(c.rawId)});openSettings('Fingerprint or face unlock is on.');
+  }catch{const m=$('#lockMsg');if(m)m.textContent='Fingerprint or face unlock wasn’t turned on. Your PIN still works.'}
+}
+async function bioUnlock(){
+  const me=lk,L=store.get('lock');if(!L?.cred||me.busy)return;me.busy=true;let ok=false;
+  try{const a=await navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),allowCredentials:[{type:'public-key',id:unhex(L.cred),transports:['internal']}],userVerification:'required',timeout:60000}});ok=hex(a.rawId)===L.cred&&verified(a.response.authenticatorData)}catch{}
+  if(lk!==me)return;
+  if(ok){store.del('lockTry');hideLock();return me.done?.()}
+  Object.assign(me,{busy:false,msg:'That didn’t work. Use your PIN.',bad:false});drawLock();
+}
+function lockCard(msg){
+  const L=store.get('lock');
+  return `<div class="tl"><h4>App lock</h4><p class="meta">${L?'On. The app asks for your PIN when it opens, and after a minute away.':'Ask for a PIN when the app opens, so others using your phone can’t see your records.'}</p>
+  <div class="sbtns">${L?`<button type="button" class="btn ghostb" id="lockOff">Turn off</button><button type="button" class="btn" id="bioBtn" hidden>${L.cred?'Stop using finger or face':'Use fingerprint or face'}</button>`:'<button type="button" class="btn" id="lockOn">Turn on</button>'}</div><p class="meta" id="lockMsg" role="status" style="margin:8px 0 0;color:var(--g2)">${esc(msg||'')}</p></div>`;
+}
+
 /* ---------- Settings & backup ---------- */
 const catRow=(c,i)=>`<div class="crow"><input id="c-n-${i}" value="${esc(c.n)}" aria-label="Category name"><input id="c-l-${i}" type="number" inputmode="decimal" min="0" value="${esc(c.lim??'')}" placeholder="No limit" aria-label="Monthly limit"><button type="button" data-rc aria-label="Remove category">✕</button></div>`;
 const ago=t=>{if(!t)return 'never';const d=Math.floor((Date.now()-t)/864e5);return d<1?'today':d===1?'yesterday':d+' days ago'};
-function openSettings(){
+function openSettings(msg){
   if(!ready)return;
   const s=settings();cur={view:'set'};
   const k=getKey();
   let th='';try{th=localStorage.getItem('theme')||''}catch{}
-  openSheet('Settings and backup',`<div class="tl" style="margin-top:0"><h4>Appearance</h4><div class="seg" role="group" aria-label="Appearance" style="margin:10px 0 8px">${[['','Automatic'],['light','Light'],['dark','Dark']].map(([v,l])=>`<button type="button" data-look="${v}" aria-pressed="${v===th}">${l}</button>`).join('')}</div><p class="meta" style="margin:0">Automatic matches your phone’s setting.</p></div>
+  openSheet('Settings and backup',`<div class="tl" style="margin-top:0"><h4>Appearance</h4><div class="seg" role="group" aria-label="Appearance" style="margin:10px 0 8px">${[['','Automatic'],['light','Light'],['dark','Dark']].map(([v,l])=>`<button type="button" data-look="${v}" aria-pressed="${v===th}">${l}</button>`).join('')}</div><p class="meta" style="margin:0">Automatic matches your phone’s setting.</p></div>${lockCard(typeof msg==='string'?msg:'')}
   <div class="tl"><h4>Automatic bill translation</h4>
   ${k?`<p class="meta">On. Every bill photo or PDF you attach is read by Google Gemini (needs internet) and translated if it is not already in English.</p><div class="sbtns"><button type="button" class="btn ghostb" id="keyDel">Turn off</button></div>`
   :`<p class="meta">Reads handwritten Kannada bills and translates them to English by itself. It uses Google’s free Gemini service, so you need a free key from your Google account (one time):</p>
@@ -877,10 +999,11 @@ function openSettings(){
   <p class="err" id="keyMsg"></p><p class="meta" style="margin:0">The key and your records stay on this phone. Only the bill photo or PDF is sent to Google to be read and translated; on the free plan Google may use it to improve its service.</p></div>
   <div class="tl"><h4>Backup</h4><p class="meta">Your records and bill photos are saved only on this phone. Last backup: <b>${esc(ago(s.lastBackup))}</b>. Save a backup file regularly and keep it in Google Drive or send it to yourself on WhatsApp, so nothing is lost if the phone is lost or changed.</p>
   <div class="sbtns"><button type="button" class="btn" id="bkShare">Save backup</button><label class="btn ghostb" style="display:inline-flex;align-items:center;justify-content:center;cursor:pointer">Restore<input type="file" id="restoreFile" accept=".json,application/json" hidden></label></div><p class="err" id="bkMsg"></p></div>
-  <p class="note" style="margin:0 0 8px">App version 11 (light and dark choice). If you don’t see a “Translate with Google Lens” button on bills, close the app fully and open it again with internet.</p><form id="sfrm"><label class="fl" for="s-name">Land project name</label><input id="s-name" value="${esc(s.name||'Mangalore land')}">
+  <p class="note" style="margin:0 0 8px">App version 12 (app lock). If you don’t see a “Translate with Google Lens” button on bills, close the app fully and open it again with internet.</p><form id="sfrm"><label class="fl" for="s-name">Land project name</label><input id="s-name" value="${esc(s.name||'Mangalore land')}">
   <label class="fl" for="s-sal">Usual monthly salary (₹)</label><input id="s-sal" type="number" inputmode="decimal" min="0" value="${esc(s.salary??'')}"><p class="note">Filled in for you when you add salary.</p>
   <label class="fl">Expense categories and monthly limits (₹, optional)</label><div id="crows">${cats().map((c,i)=>catRow(c,i)).join('')}</div>
   <button type="button" class="filebtn" id="addCat">Add category</button><p class="err" id="ferr"></p><div class="sbtns"><button class="btn">Save settings</button></div></form>`);
+  $('#sheet').scrollTop=0;if(store.get('lock'))bioReady().then(y=>{const b=$('#bioBtn');if(b)b.hidden=!(y||store.get('lock')?.cred)});
 }
 $('#sb').addEventListener('submit',async e=>{
   if(e.target.id!=='sfrm')return;e.preventDefault();
@@ -949,6 +1072,12 @@ document.addEventListener('click',e=>{
   if(t.matches('[data-close]'))return closeSheet();
   if(t.dataset.add)return openForm(t.dataset.add,null,t.dataset.pw?{work:t.dataset.pw}:null);
   if(t.dataset.look!=null){try{t.dataset.look?localStorage.setItem('theme',t.dataset.look):localStorage.removeItem('theme')}catch{}applyTheme();for(const b of t.parentElement.children)b.setAttribute('aria-pressed',b===t);return}
+  if(t.id==='lockOn')return startLock();
+  if(t.id==='lockOff')return showLock('off',()=>{store.del('lock');openSettings('App lock is off.')});
+  if(t.id==='bioBtn'){const L=store.get('lock');if(!L?.cred)return bioOn();delete L.cred;store.set('lock',L);return openSettings('Only your PIN opens the app now.')}
+  if(t.id==='codeOk')return codeOk();
+  if(t.id==='codeCopy'){navigator.clipboard?.writeText(codeText()).then(()=>{t.textContent='Copied'},()=>{t.textContent='Copy not allowed'});return}
+  if(t.id==='codeShare'){if(navigator.share)navigator.share({text:codeText()}).catch(()=>{});else $('#codeMsg').textContent='Sharing isn’t available here. Use Copy or write it down.';return}
   if(t.id==='plus')return openQuick();
   if(t.dataset.seg){for(const b of document.querySelectorAll('#seg button')){const on=b===t;b.setAttribute('aria-pressed',on);$('#s-'+b.dataset.seg).hidden=!on}return}
   if(t.dataset.person!=null)return openPerson(t.dataset.person);
@@ -993,6 +1122,7 @@ document.addEventListener('click',e=>{
 $('#q').addEventListener('input',renderBudget);$('#lq').addEventListener('input',renderLand);
 
 /* ---------- Start ---------- */
+if(store.get('lock')?.pin)showLock('unlock');else document.documentElement.classList.remove('locked');
 render();
 (async()=>{
   try{

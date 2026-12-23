@@ -208,7 +208,7 @@ dialog.full[open]{display:grid;grid-template-rows:auto minmax(0,1fr)}
 .fbody img{max-width:100%;max-height:100%;cursor:zoom-in}
 .fbody.zoom{display:block}.fbody.zoom img{max-width:none;max-height:none;width:260%;cursor:zoom-out}
 .fbody p{padding:24px;text-align:center}.fbody a{color:#6cb4ff;font-weight:600}
-/* Kannada and Hindi letters need more room */
+/* Kannada letters need more room */
 html:not([lang=en]) :is(body,h1,h2,h3,b,p,span,button){letter-spacing:0}
 html:not([lang=en]) :is(h1,h2,h3,h4,.big){line-height:1.35}
 html:not([lang=en]) .tabs a{font-size:10.5px}
@@ -1000,7 +1000,7 @@ function openSettings(msg){
   const k=getKey();
   let th='';try{th=localStorage.getItem('theme')||''}catch{}
   openSheet('Settings and backup',`<div class="tl" style="margin-top:0"><h4>Appearance</h4><div class="seg" role="group" aria-label="Appearance" style="margin:10px 0 8px">${[['','Automatic'],['light','Light'],['dark','Dark']].map(([v,l])=>`<button type="button" data-look="${v}" aria-pressed="${v===th}">${l}</button>`).join('')}</div><p class="meta" style="margin:0">Automatic matches your phone’s setting.</p></div>
-  <div class="tl"><h4 data-raw>Language · ಭಾಷೆ · भाषा</h4><div class="seg" data-raw role="group" aria-label="Language" style="margin:10px 0 8px">${[['en','English'],['kn','ಕನ್ನಡ'],['hi','हिन्दी']].map(([v,l])=>`<button type="button" lang="${v}" data-lang="${v}" aria-pressed="${v===Lang.id}">${l}</button>`).join('')}</div><p class="meta" style="margin:0">Your bills and notes stay as you typed them.</p></div>${lockCard(typeof msg==='string'?msg:'')}
+  <div class="tl"><h4 data-raw>Language · ಭಾಷೆ</h4><div class="seg" data-raw role="group" aria-label="Language" style="margin:10px 0 8px;grid-template-columns:1fr 1fr">${[['en','English'],['kn','ಕನ್ನಡ']].map(([v,l])=>`<button type="button" lang="${v}" data-lang="${v}" aria-pressed="${v===Lang.id}">${l}</button>`).join('')}</div><p class="meta" style="margin:0">Your bills and notes stay as you typed them.</p></div>${lockCard(typeof msg==='string'?msg:'')}
   <div class="tl"><h4>Automatic bill translation</h4>
   ${k?`<p class="meta">On. Every bill photo or PDF you attach is read by Google Gemini (needs internet) and translated if it is not already in English.</p><div class="sbtns"><button type="button" class="btn ghostb" id="keyDel">Turn off</button></div>`
   :`<p class="meta">Reads handwritten Kannada bills and translates them to English by itself. It uses Google’s free Gemini service, so you need a free key from your Google account (one time):</p>
